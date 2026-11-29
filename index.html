@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frise musicale</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joyeux, salle de concert, jeu de cartes projeté en classe
+   IDEA: une frise-portée sur velours rouge où l'on pose des cartes de concert
+   PICTURE: la frise elle-même, cartes colorées par période, carte à jouer en bas
+   COLOUR and TYPE: velours bordeaux, cartes blanches, une couleur par période ; Playfair + Nunito
+   LAYOUT: barre de score, frise défilante pleine largeur, main du joueur, panneau de résultat */
+:root{--bg:#4a0f1f;--bg2:#370a17;--ink:#fff7f2;--gold:#ffcf4a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+.title{font-family:"Playfair Display",Georgia,serif}
+.stage{background:radial-gradient(ellipse at 50% 0%,#6b1730 0%,var(--bg) 55%,var(--bg2) 100%)}
+.staff{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 22px,rgba(255,255,255,.13) 22px,rgba(255,255,255,.13) 24px);background-size:100% 24px;background-position:0 50%;background-repeat:repeat-x}
+#track{overflow-x:auto;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.card{width:140px;flex:none;background:#fff;color:#2a1015;border-radius:16px;box-shadow:0 10px 22px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.06);overflow:hidden;scroll-snap-align:center;position:relative}
+.card{display:flex;flex-direction:column;min-height:206px;border:3px solid #fff;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,var(--pc),#ffcf4a) border-box;border-color:transparent}
+.card::after{content:"";position:absolute;inset:4px;border:1.5px solid var(--pc);border-radius:11px;opacity:.28;pointer-events:none}
+.card .art{position:relative;height:72px;border-bottom:2px dotted rgba(0,0,0,.08)}
+.card .art svg{position:absolute;inset:8px 6px 4px;width:calc(100% - 12px);height:calc(100% - 12px)}
+.card .kind{position:absolute;right:7px;top:7px;width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.card .body{flex:1;background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:8px 8px}
+.card .ribbon{margin:6px 8px 9px;border-radius:10px;background:var(--pc);color:#fff;text-align:center;padding:5px 0 4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.card .ribbon.hide{background:repeating-linear-gradient(45deg,#efe6e8 0 6px,#e4d8db 6px 12px);color:#a08890;box-shadow:none}
+.card .yr{font-family:"Playfair Display",Georgia,serif;font-weight:900;font-size:24px;line-height:1}
+.card .corner{position:absolute;font-size:13px;color:var(--pc);opacity:.55;line-height:1}
+.card .corner.tl{display:none}.card .corner.br{right:10px;bottom:46px}
+.card.bad{outline:4px solid #ff5470;outline-offset:2px}
+.card.bad::before{content:"✗";position:absolute;right:-6px;top:-6px;z-index:2;width:26px;height:26px;border-radius:50%;background:#ff5470;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
+.card.good{animation:pop .5s ease}
+.big{width:210px;min-height:260px}
+.big .art{height:96px}
+.big .yr{font-size:30px}
+.deal{animation:deal .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes deal{0%{transform:translateY(60px) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+.listen{display:flex;align-items:center;gap:12px;background:#ff2d2d;color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;min-height:52px;box-shadow:0 6px 14px rgba(0,0,0,.3)}
+.listen:active{transform:scale(.98)}
+.slot{flex:none;width:34px;align-self:stretch;min-height:206px;border-radius:12px;border:2px dashed rgba(255,255,255,.28);color:rgba(255,255,255,.6);font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;transition:all .18s;background:transparent}
+.slot:hover,.slot.hot{border-color:var(--gold);background:rgba(255,207,74,.18);color:var(--gold);width:72px}
+.dragging .slot{width:56px;border-color:rgba(255,207,74,.6)}
+.slot:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#line .card{cursor:pointer}#line .card:active{transform:scale(.97)}
+#ghost{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-60%) rotate(-4deg);opacity:.95}
+.chip{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;color:#fff}
+.btn{min-height:44px;border-radius:12px;font-weight:800;padding:10px 18px}
+.panel{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);border-radius:20px}
+.opt{border:2px solid rgba(255,255,255,.2);border-radius:12px;padding:8px 12px;cursor:pointer;user-select:none}
+.opt.on{border-color:var(--gold);background:rgba(255,207,74,.15)}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.shake{animation:shake .35s}
+@media(prefers-reduced-motion:reduce){.card.good,.shake,.deal{animation:none}#track{scroll-behavior:auto}}
+</style>
+</head>
+<body class="stage">
+
+<!-- ÉCRAN RÉGLAGES -->
+<section id="setup" class="min-h-full px-4 py-6 md:py-10">
+  <div class="max-w-3xl mx-auto">
+    <div class="flex items-end gap-4 mb-6">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="34" height="46" rx="6" fill="#fff" transform="rotate(-10 23 33)"/><rect x="22" y="8" width="34" height="46" rx="6" fill="#ffcf4a" transform="rotate(8 39 31)"/><path d="M42 20v18a5 5 0 1 1-3-4.6V24l-8 2v14a5 5 0 1 1-3-4.6V22z" fill="#4a0f1f"/></svg>
+      <div>
+        <h1 class="title text-4xl md:text-5xl font-black leading-none">Frise musicale</h1>
+        <p class="opacity-80 mt-1">Classe les cartes dans l'ordre chronologique — de Hildegarde de Bingen à Angèle, en plus de 140 cartes.</p>
+      </div>
+    </div>
+
+    <div class="panel p-5 space-y-5">
+      <div>
+        <h2 class="font-extrabold mb-2">Mode de jeu</h2>
+        <div class="flex flex-wrap gap-2" id="modeOpts">
+          <div class="opt on" data-mode="solo">Solo</div>
+          <div class="opt" data-mode="equipes">Équipes · chacun son tour</div>
+        </div>
+      </div>
+      <div id="livesBox">
+        <h2 class="font-extrabold mb-2">Nombre de vies</h2>
+        <div class="flex flex-wrap gap-2" id="livesOpts">
+          <div class="opt" data-l="3">3 ♥</div><div class="opt on" data-l="5">5 ♥</div><div class="opt" data-l="7">7 ♥</div><div class="opt" data-l="10">10 ♥</div><div class="opt" data-l="0">Illimitées ∞</div>
+        </div>
+      </div>
+      <div id="teamBox" class="hidden">
+        <h2 class="font-extrabold mb-2">Équipes</h2>
+        <div class="flex flex-wrap gap-2 mb-2" id="teamCountOpts">
+          <div class="opt on" data-n="2">2</div><div class="opt" data-n="3">3</div><div class="opt" data-n="4">4</div><div class="opt" data-n="5">5</div><div class="opt" data-n="6">6</div>
+        </div>
+        <div id="teamNames" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+      <div>
+        <h2 class="font-extrabold mb-2">Périodes</h2>
+        <div class="flex flex-wrap gap-2" id="periodOpts"></div>
+      </div>
+      <div>
+        <h2 class="font-extrabold mb-2">Nombre de cartes</h2>
+        <div class="flex flex-wrap gap-2" id="countOpts">
+          <div class="opt" data-c="10">10</div><div class="opt on" data-c="20">20</div><div class="opt" data-c="30">30</div><div class="opt" data-c="999">Toutes</div>
+        </div>
+        <p id="avail" class="text-sm opacity-70 mt-1"></p>
+      </div>
+      <div class="flex flex-wrap gap-3 pt-2">
+        <button id="startBtn" class="btn bg-yellow-300 text-[#4a0f1f] text-lg px-8">Jouer ♪</button>
+        <button id="rulesBtn" class="btn bg-white/10">Règles</button>
+      </div>
+      <div id="rules" class="hidden text-sm leading-relaxed bg-black/20 rounded-xl p-4">
+        <p>• Une première carte est déjà posée sur la frise, avec sa date.</p>
+        <p>• Une nouvelle carte arrive : <b>glisse-la</b> (ou touche un emplacement <b>+</b>) à l'endroit où tu penses qu'elle se place dans le temps.</p>
+        <p>• Bonne place : la carte reste, +1 point. Mauvaise place : la carte va à sa vraie place, entourée de rouge, sans point (et une vie perdue en solo, sauf en mode vies illimitées).</p>
+        <p>• Deux dates identiques ? Les deux places sont acceptées.</p>
+        <p>• Après chaque carte : une info à retenir et un lien pour l'écouter sur YouTube.</p>
+        <p>• À tout moment, touche une carte déjà posée sur la frise pour relire sa fiche et la réécouter.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ÉCRAN JEU -->
+<section id="game" class="hidden min-h-full flex flex-col">
+  <header class="flex flex-wrap items-center gap-3 px-4 pt-3">
+    <button id="quitBtn" class="btn bg-white/10 px-3" aria-label="Retour aux réglages">←</button>
+    <h1 class="title text-2xl font-black">Frise musicale</h1>
+    <div id="scoreBar" class="flex flex-wrap gap-2 ml-auto"></div>
+  </header>
+
+  <div class="relative mt-3">
+    <div id="track" class="staff px-6 py-6">
+      <div id="line" class="flex items-center gap-2 w-max mx-auto"></div>
+    </div>
+  </div>
+  <div class="text-center text-xs opacity-60 -mt-2">← fais défiler la frise · touche une carte posée pour relire sa fiche et la réécouter →</div>
+
+  <div class="flex-1 flex flex-col md:flex-row items-center md:items-start justify-center gap-6 px-4 py-5">
+    <div class="flex flex-col items-center">
+      <div id="turnLbl" class="font-extrabold mb-2 text-yellow-200"></div>
+      <div id="hand" class="touch-none"></div>
+      <div id="left" class="text-sm opacity-70 mt-2"></div>
+    </div>
+    <div id="feedback" class="panel p-5 w-full max-w-md hidden"></div>
+  </div>
+</section>
+
+<!-- ÉCRAN FIN -->
+<section id="end" class="hidden min-h-full px-4 py-10">
+  <div class="max-w-xl mx-auto panel p-6 text-center">
+    <h1 class="title text-4xl font-black mb-2" id="endTitle"></h1>
+    <div id="endBody" class="text-lg"></div>
+    <div class="flex flex-wrap justify-center gap-3 mt-6">
+      <button id="againBtn" class="btn bg-yellow-300 text-[#4a0f1f]">Rejouer</button>
+      <button id="setupBtn" class="btn bg-white/10">Réglages</button>
+      <button id="viewBtn" class="btn bg-white/10">Voir la frise</button>
+    </div>
+  </div>
+</section>
+
+<div id="ghost" class="hidden"></div>
+
+<!-- FICHE D'UNE CARTE DÉJÀ POSÉE -->
+<div id="info" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3" style="background:rgba(20,4,9,.7)" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="panel w-full max-w-lg p-5 flex gap-4 items-start" style="background:#3a0c18">
+    <div id="infoCard" class="hidden sm:block flex-none"></div>
+    <div class="flex-1">
+      <div class="flex items-start gap-2"><h2 id="infoTitle" class="title text-2xl font-black leading-tight flex-1"></h2>
+        <button id="infoClose" class="btn bg-white/10 px-3 py-1" aria-label="Fermer">✕</button></div>
+      <div id="infoBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const PERIODS = {
+  MA:{n:"Moyen Âge",c:"#8e5bd0"},
+  RE:{n:"Renaissance",c:"#1f9d8b"},
+  BA:{n:"Baroque",c:"#c98a00"},
+  CL:{n:"Classique",c:"#2f6fe0"},
+  RO:{n:"Romantique",c:"#d93a4f"},
+  XX:{n:"XXe – XXIe",c:"#ef6c1a"}
+};
+// t = type : o (œuvre), i (invention), e (événement) ; v = date approximative
+// Vidéos YouTube vérifiées (identifiants) et anecdotes, dans l'ordre des cartes
+const YT = ["iZyd26KjIjM", "xBtmxupy0Mw", "aySwfcRaOZM", "6xwjP0veRwU", "R5V-F4rVx4E", "cs3vD8xRscA", "xgji8X8EktQ", "3n8XdKkrqgo", "90lhQM6ORWg", "Wy2yNJkOxj0", "Nnuq9PXbywA", "ihxX-s5mu0M", "6XDJ2O4P97I", "0Hs3fEFlrcQ", "qr0f6t2UbOo", "bQujhuIst5E", "TfQJZ76WR0U", "IUZEtVbJT5c", "x-OrXOOeA0I", "aDlEAAe28WQ", "czBSj6_6rkE", "YuBeBjqKSGQ", "lLjwkamp3lI", "SSypujlLlNI", "yAsDLGjMhFI", "QX9X3Fz94gA", "fb-TIZq3TVE", "2Jr0-3vrxGM", "YGRO05WcNDk", "OTcb262rqRA", "l7eHO_PEWLk", "J-qoaioG2UA", "Nzo3atXtm54", "bdYbhcxbnfw", "Va1W88E-rT0", "BLZl-hhbXDI", "fnGsHx7QD2o", "-XNlaeyzNAk", "Rj6Gk3YFdaQ", "zV1qLYukTH8", "pGdtkUiKaA8", "jlLoXvamfZw", "f0ECHSnzlME", "jo4sf2wT0wU", "5WojNaU4-kI", "pSzTPGlNa5U", "iyGTYbrw9h8", "cmNEvSFWftc", "tliIMZyRZww", "GXFSK0ogeg4", "rzeLynj1GYM", "N9pOq8u6-bA", "JTEFKFiXSx4", "e9BLw4W5KU8", "69-C1ti1Ngs", "U1IG5ZTn-SU", "rBrd_3VMC3c", "sooTnWOZz-U", "hH1j06bMHDQ", "fJ9rUzIMcZQ", "58EOZgfmq6w", "cASy_hkzoqg", "CpJCVdlXNCA", "85xsOq8wlMY", "oltptNDHocw", "loB0kmz_0MM", "9cLnh-fX9k8", "1pUu_SCYVJs", "VHoT4N43jK8", "hCGyDmclpS8", "s0sHwM241eE", "01AZo05f_qw", "OI-bQ0RkArA", "Imh7_XQRJxE", "3YdZYYZ11Wg", "Nwf5ABYqX9k", "Wp7iHdx4Bfo", "u3clX2CJqzs", "cH5ZGvuPxeE", "RYACIz_v_Ic", "syB9mxe8CHk", "IGjFJNXV5Dk", "mBM7t4Hpem4", "D-VhAU_YGxY", "7e4mfGH-HCE", "Cj8PGiXRv_E", "A_THdzBnHy0", "zqIRow78Ekc", "PsdMwmqvlsw", "1mH-qwWcyc4", "x9fNzkEY9Ko", "MFvdjfPIeDA", "XU_ccvjxq6o", "z85QVFf3-2M", "v9IqBb3CRSA", "rfoakeJeR1Q", "iOD2tvNuzig", "glJ24gJEsbg", "3zMi2ncdrF4", "71fZhMXlGT4", "LiGjvEq0QHA", "uyQsekYvhpk", "0mR-GCYapCs", "c35RHMO86Vk", "0--b3hpW8gg", "vtAu7xkwNjQ", "rkE8N8GafoM", "MoWFtsZHStc", "xZfIUz1S97U", "KCX9CRvI8EQ", "59Gozx4odSM", "kEQPNFhmFzQ", "zc3y82DXTZc", "aME0qvhZ37o", "z1jwODUZmLs", "PXQh9jTwwoA", "PuQRzIHWh-g", "DWkuM2IPbZQ", "_e2igZexpMs", "nZ6cbTL4JU8", "ylXk1LBvIqU", "n0ehZeWGXW0", "MMFj8uDubsE", "1LocIXZvHdg", "J9EZGHcu3E8", "-ncwiAC2ACg", "54hoKbTWon4", "n37bNmVggtU", "mcCK99wHrk0", "sOnqjkJTMaA", "MNYsmMDZfiA", "hTWKbfoikeg", "-MCM1pXN8XU", "nZXRV4MezEw", "FGBhQbmPwH8", "znfYwABeSZ0", "OaGwyCSw0bo", "rYEDA3JcQqw", "9bZkp7q19f0", "5NV6Rdv1a3I", "iPGgnzc34tY", "Hi7Rx3En7-k"];
+const AN = [
+"Les noms des notes viennent des premières syllabes de l'hymne « Ut queant laxis ». « Ut » a ensuite été remplacé par « do ».",
+"Hildegarde était aussi médecin et botaniste, et elle a inventé une langue secrète, la « Lingua ignota ».",
+"",
+"",
+"Machaut était aussi un grand poète : il a fait copier toutes ses œuvres dans de beaux manuscrits.",
+"Petrucci imprimait chaque page en trois passages : les portées, les notes et les paroles.",
+"Janequin imite les tambours, les trompettes et les canons avec les voix et des onomatopées !",
+"Une légende dit que cette messe a « sauvé » la polyphonie ; les historiens pensent aujourd'hui que c'est faux.",
+"Le même mythe d'Orphée inspirera plus tard Gluck, puis Offenbach (deux autres cartes du jeu !).",
+"Lully est mort après s'être frappé le pied avec son grand bâton de direction : la blessure s'est infectée.",
+"Jeune, Bach a marché environ 400 km pour aller écouter le célèbre organiste Buxtehude.",
+"La plus ancienne représentation connue a eu lieu dans un pensionnat de jeunes filles de Chelsea, à Londres, en 1689.",
+"",
+"Le roi l'a tant aimée qu'il l'a fait jouer trois fois pendant la promenade sur la Tamise.",
+"Le margrave ne les a sans doute jamais fait jouer : la partition est restée dans sa bibliothèque jusqu'à sa mort.",
+"Vivaldi était prêtre et on le surnommait « le Prêtre roux » à cause de ses cheveux.",
+"Rameau a composé son premier opéra à 50 ans !",
+"On raconte que le roi George II se serait levé le premier, mais rien ne prouve qu'il était présent.",
+"Gluck a été le professeur de musique de Marie-Antoinette, qui l'a ensuite soutenu à Paris.",
+"La pièce de Beaumarchais était interdite à Vienne car elle se moquait de la noblesse.",
+"Eine kleine Nachtmusik n'a été publiée qu'en 1827, longtemps après la mort de Mozart.",
+"La Reine de la Nuit monte jusqu'au contre-fa, une des notes les plus aiguës de l'opéra.",
+"Haydn a écrit plus de 100 symphonies : on l'appelle le « père de la symphonie ».",
+"Elle a été créée lors d'un concert-marathon de plus de 4 heures, dans une salle glaciale.",
+"Le manuscrit est perdu ; « Élise » serait peut-être une mauvaise lecture de « Thérèse ».",
+"Schubert n'avait que 18 ans quand il a écrit Le Roi des aulnes.",
+"Beethoven, sourd, n'entendait pas les applaudissements : une chanteuse l'a retourné vers le public pour qu'il les voie.",
+"Berlioz y raconte son amour fou pour l'actrice Harriet Smithson… qu'il finira par épouser.",
+"Chopin n'a donné qu'une trentaine de concerts publics : il préférait jouer dans les salons.",
+"Enfant, Adolphe Sax a survécu à une chute, à un empoisonnement et à une explosion de poudre !",
+"La première de La Traviata, à Venise, a été un fiasco.",
+"Le fameux « accord de Tristan » fait encore débattre les musicologues aujourd'hui.",
+"Brahms y reprend une csárdás d'un autre compositeur, qu'il croyait être un air populaire.",
+"Moussorgski rend hommage à son ami peintre Hartmann, mort l'année précédente.",
+"Bizet est mort trois mois après la création, sans savoir que Carmen deviendrait l'un des opéras les plus joués au monde.",
+"Grieg n'aimait pas du tout ce morceau : il écrivait qu'il « sentait la bouse de vache » !",
+"Le premier enregistrement d'Edison : lui-même récitant la comptine « Mary had a little lamb ».",
+"Saint-Saëns a interdit qu'on le publie de son vivant (sauf « Le Cygne »), de peur de ternir sa réputation.",
+"Satie a aussi écrit « Vexations », un court motif à répéter… 840 fois !",
+"Tchaïkovski avait découvert le célesta à Paris et l'a gardé secret jusqu'à la création.",
+"",
+"Le ballet de Nijinsky sur cette musique, en 1912, a fait scandale à Paris.",
+"L'œuvre met en musique 21 poèmes, répartis en 3 parties de 7.",
+"Le soir de la création, le chahut était si fort que les danseurs n'entendaient plus l'orchestre.",
+"Le groupe écrivait d'abord « jass » au lieu de « jazz » !",
+"Lénine lui-même a essayé le thérémine lors d'une démonstration en 1922.",
+"Gershwin a appris dans le journal qu'il devait écrire cette œuvre… pour quelques semaines plus tard !",
+"Ravel le considérait comme une simple expérience d'orchestration, une pièce « sans musique ».",
+"Prokofiev l'a écrit en quelques jours, en 1936, pour faire découvrir les instruments aux enfants.",
+"Les textes viennent d'un manuscrit médiéval retrouvé dans un monastère de Bavière.",
+"",
+"",
+"Le titre correspond à la durée totale des trois mouvements : 4 minutes 33 secondes.",
+"C'est le premier disque d'Elvis vendu à plus d'un million d'exemplaires.",
+"Pour l'une des versions, Ringo Starr, tout nouveau dans le groupe, a été remplacé par un batteur de studio !",
+"Les Beatles ont utilisé un synthétiseur Moog sur l'album Abbey Road (1969).",
+"Le patron de la maison de disques détestait la chanson et ne l'a presque pas fait connaître aux États-Unis.",
+"Jimi Hendrix y a joué l'hymne américain en imitant avec sa guitare le bruit des bombes et des sirènes.",
+"Steve Reich voulait une musique jouée sans aucun instrument, seulement avec les mains.",
+"Sa maison de disques la trouvait trop longue (presque 6 minutes) pour passer à la radio.",
+"Jarre a enregistré Oxygène dans un petit studio installé chez lui.",
+"Le fondateur de Sony voulait pouvoir écouter de la musique pendant ses longs voyages en avion.",
+"La Fête de la musique a lieu le 21 juin, jour du solstice d'été, le plus long de l'année.",
+"Pour la première démonstration du MIDI, en 1983, on a relié en public un clavier Roland et un synthé Sequential.",
+"Goldman a écrit tout un album pour Céline Dion : « D'eux » (1995).",
+"Le clip de « Jóga », réalisé par Michel Gondry, montre les paysages volcaniques de l'Islande.",
+"Le nom « iPod » s'inspire d'une réplique du film « 2001 : l'Odyssée de l'espace ».",
+"Selon ses fondateurs, le nom a été choisi en entendant mal un mot crié dans le bureau.",
+"« Stromae », c'est « Maestro » en verlan !",
+"Les manuscrits contiennent des centaines de miniatures montrant des musiciens et leurs instruments.",
+"« Ars nova » signifie « art nouveau » en latin.",
+"Son nom vient de la reliure en velours rouge qu'il a reçue plus tard.",
+"Les historiens se demandent s'il s'agit vraiment de Josquin des Prés ou d'un autre « Josquin ».",
+"Susato était aussi imprimeur de musique à Anvers et trompettiste de la ville.",
+"Huit chœurs de cinq voix chantent chacun leur tour, puis tous ensemble.",
+"Le spectacle a duré environ cinq heures et demie !",
+"« Thoinot Arbeau » est l'anagramme du vrai nom de l'auteur, le chanoine Jehan Tabourot.",
+"Sa devise : « Semper Dowland, semper dolens » (toujours Dowland, toujours souffrant).",
+"Ce prélude sert d'indicatif à l'Eurovision depuis 1954.",
+"La partition indique qu'il a été « fait pour la nuit de Noël ».",
+"Personne ne sait vraiment ce que sont ces « barricades mystérieuses » !",
+"Oubliée après la mort de Bach, elle a été rejouée par Mendelssohn en 1829.",
+"La sarabande était d'abord une danse si endiablée qu'elle a été interdite en Espagne au XVIe siècle.",
+"Pergolèse l'a terminé juste avant de mourir, à 26 ans.",
+"Enfant, Mozart jouait devant les cours d'Europe, parfois avec un tissu posé sur le clavier !",
+"Boccherini était aussi un violoncelliste virtuose.",
+"À l'époque, la musique des fanfares militaires turques (les janissaires) était très à la mode à Vienne.",
+"Composée à Strasbourg, elle tient son nom des volontaires marseillais qui la chantaient en arrivant à Paris en 1792.",
+"À la fin de sa vie, Haydn aimait jouer cet hymne au piano, jusqu'à quelques jours avant sa mort.",
+"Ce n'est pas Beethoven qui l'a appelée « Clair de lune », mais un critique, après sa mort.",
+"Rossini l'a composé en moins de trois semaines (lui prétendait en 13 jours !).",
+"Son jeu était si incroyable qu'on racontait qu'il avait vendu son âme au diable !",
+"Schumann a épousé Clara Wieck, l'une des plus grandes pianistes de son époque.",
+"Elle est devenue célèbre comme musique de mariage après le mariage d'une princesse anglaise en 1858.",
+"Ses admiratrices se battaient pour ses gants et ses mouchoirs : le poète Heine a appelé cela la « Lisztomania » !",
+"Dans l'opérette, ce galop est dansé par les dieux de l'Olympe en pleine fête aux Enfers !",
+"La première version, chantée par un chœur d'hommes, n'a eu qu'un succès modeste ; c'est la version pour orchestre, jouée à Paris en 1867, qui l'a rendue célèbre.",
+"Brahms l'a écrite pour son amie Bertha Faber, à la naissance de son deuxième fils.",
+"La Chevauchée des Walkyries est célèbre au cinéma grâce à la scène des hélicoptères d'Apocalypse Now (1979).",
+"Le violon solo accorde une corde un demi-ton plus bas pour sonner « faux », comme le diable.",
+"La première a été un échec : le ballet n'est devenu célèbre qu'après la mort de Tchaïkovski.",
+"Fauré y a ajouté un chœur facultatif, sur des paroles du poète Robert de Montesquiou.",
+"Rimski-Korsakov était officier de marine : il a navigué près de trois ans, jusqu'en Amérique.",
+"Au même moment, Leoncavallo écrivait lui aussi une Bohème : les deux compositeurs se sont disputés dans les journaux !",
+"Dukas était si exigeant qu'il a détruit une grande partie de ses propres œuvres.",
+"Dans l'opéra, un cygne magique transforme le prince Gvidon en bourdon pour qu'il aille voir son père.",
+"Elgar disait de sa mélodie centrale que c'était « un air qui ne vient qu'une fois dans une vie ».",
+"Ce morceau presque oublié est redevenu célèbre en 1973 grâce au film L'Arnaque (The Sting).",
+"Il n'y a pas de Pluton : elle n'a été découverte qu'en 1930, après la composition.",
+"Le film reste en grande partie muet : seules les chansons et quelques répliques sont parlées, dont « You ain't heard nothin' yet ! ».",
+"Martenot était opérateur radio pendant la Première Guerre mondiale : les sons des appareils lui ont donné l'idée de son instrument.",
+"Il faut 13 percussionnistes pour la jouer !",
+"Elle était entièrement en aluminium moulé.",
+"En 1944, l'avion de Glenn Miller a disparu au-dessus de la Manche ; on ne l'a jamais retrouvé.",
+"La création a eu lieu dans le camp, devant les prisonniers, en plein hiver.",
+"Trenet racontait que la mélodie lui était venue dans un train, en 1943, en regardant l'étang de Thau.",
+"Un disque 78 tours contenait environ 4 minutes par face ; le 33 tours, plus de 20 !",
+"Le morceau est devenu célèbre grâce au film « Graine de violence » (1955).",
+"Les paroles sont de Stephen Sondheim, qui faisait ses débuts à Broadway à 27 ans.",
+"En 1977, le morceau a été envoyé dans l'espace sur le disque d'or des sondes Voyager.",
+"Il a été enregistré en seulement deux séances : Miles Davis n'avait apporté que des esquisses, pour laisser place à l'improvisation.",
+"Brel disait que ce n'était pas une chanson d'amour, mais un hymne à la lâcheté des hommes.",
+"Bob Dylan affirmait l'avoir écrite en une dizaine de minutes !",
+"Elle a été écrite (paroles de Jacques Plante) pour une opérette d'Aznavour, Monsieur Carnaval (1965).",
+"Morricone et le réalisateur Sergio Leone étaient camarades de classe à l'école primaire !",
+"Sur l'album, Autobahn dure 22 minutes et occupe toute une face du disque !",
+"En 2005, l'American Film Institute l'a élue meilleure musique de film américaine de tous les temps.",
+"« Spiegel im Spiegel » signifie « miroir dans le miroir » en allemand.",
+"La ligne de basse reprend celle de « Good Times » du groupe Chic.",
+"Le clip, réalisé par John Landis, dure environ 14 minutes, avec la voix de l'acteur Vincent Price.",
+"La chanson est construite sur un sample de « The Message » du groupe anglais Cymande.",
+"Le titre vient d'une marque de déodorant, « Teen Spirit » !",
+"Le chant d'ouverture en zoulou (« Nants ingonyama… ») est interprété par le Sud-Africain Lebo M.",
+"L'effet robotique de la voix a été obtenu en utilisant l'Auto-Tune de façon volontairement exagérée.",
+"La voix est celle du chanteur américain Romanthony, transformée par l'Auto-Tune.",
+"Beaucoup de morceaux du film viennent d'albums que Tiersen avait sortis avant.",
+"La toute première vidéo du site, « Me at the zoo » (2005), ne dure que 19 secondes !",
+"Adele l'a écrite avec Paul Epworth le lendemain d'une rupture amoureuse.",
+"En 2014, YouTube a dû modifier son compteur de vues, dépassé par Gangnam Style !",
+"Elle a remporté le Grammy de l'enregistrement de l'année en 2014.",
+"Aux Pays-Bas, c'était la première chanson en français d'une chanteuse à être numéro 1 depuis Édith Piaf.",
+"Le titre fait référence au mouvement #BalanceTonPorc contre le harcèlement."
+];
+const CARDS = [
+ ["MA",1025,"Notation sur portée","Guido d'Arezzo","i","Le moine Guido d'Arezzo invente une portée de lignes et le nom des notes (ut, ré, mi…) pour apprendre plus vite les chants.",1,"Guido d'Arezzo Ut queant laxis"],
+ ["MA",1098,"Naissance d'Hildegarde de Bingen","Hildegarde de Bingen","e","Abbesse allemande, l'une des premières compositrices connues : ses chants sacrés sont encore interprétés.",0,"Hildegarde de Bingen O virtus sapientiae"],
+ ["MA",1198,"Viderunt omnes","Pérotin","o","À Notre-Dame de Paris, Pérotin écrit une polyphonie à 4 voix : on superpose plusieurs mélodies.",1,"Pérotin Viderunt omnes"],
+ ["MA",1283,"Le Jeu de Robin et Marion","Adam de la Halle","o","Une des premières pièces de théâtre chantées en français, par un trouvère d'Arras.",1,"Adam de la Halle Robin et Marion"],
+ ["MA",1365,"Messe de Notre-Dame","Guillaume de Machaut","o","Première messe complète écrite par un seul compositeur connu.",1,"Machaut Messe de Notre Dame Kyrie"],
+ ["RE",1501,"Premier recueil de musique imprimée","Ottaviano Petrucci","i","À Venise, Petrucci imprime l'Odhecaton : la musique se diffuse grâce à l'imprimerie.",0,"Odhecaton Petrucci"],
+ ["RE",1528,"La Guerre (La Bataille de Marignan)","Clément Janequin","o","Chanson à 4 voix qui imite les bruits de la bataille : trompettes, canons, cris…",0,"Janequin La Guerre bataille de Marignan"],
+ ["RE",1567,"Messe du pape Marcel","Palestrina","o","Polyphonie sacrée où l'on comprend bien les paroles : un modèle pour l'Église.",0,"Palestrina Missa Papae Marcelli"],
+ ["BA",1607,"L'Orfeo","Claudio Monteverdi","o","Un des tout premiers opéras : une histoire entièrement mise en musique, avec chanteurs et orchestre.",0,"Monteverdi L'Orfeo toccata"],
+ ["BA",1670,"Le Bourgeois gentilhomme","Lully et Molière","o","Comédie-ballet créée pour Louis XIV, avec la célèbre Marche pour la cérémonie des Turcs.",0,"Lully Marche pour la cérémonie des Turcs"],
+ ["BA",1685,"Naissance de Jean-Sébastien Bach","J.-S. Bach","e","Bach naît à Eisenach, en Allemagne. La même année naissent Haendel et Scarlatti !",0,"Bach Toccata et fugue ré mineur"],
+ ["BA",1689,"Didon et Énée","Henry Purcell","o","Opéra anglais célèbre pour la lamentation de Didon « When I am laid in earth ».",1,"Purcell Dido's Lament"],
+ ["BA",1700,"Invention du piano","Bartolomeo Cristofori","i","Le « gravicembalo col piano e forte » : un clavier qui peut jouer doux ou fort, contrairement au clavecin.",1,"Cristofori piano"],
+ ["BA",1717,"Water Music","Georg Friedrich Haendel","o","Suites jouées sur une barge, sur la Tamise, pour le roi George Ier.",0,"Haendel Water Music Hornpipe"],
+ ["BA",1721,"Concertos brandebourgeois","J.-S. Bach","o","Six concertos dédiés au margrave de Brandebourg.",0,"Bach Concerto brandebourgeois 3"],
+ ["BA",1725,"Les Quatre Saisons","Antonio Vivaldi","o","Quatre concertos pour violon qui décrivent la nature : oiseaux, orage, chiens qui aboient…",0,"Vivaldi Le Printemps"],
+ ["BA",1735,"Les Indes galantes","Jean-Philippe Rameau","o","Opéra-ballet français avec la célèbre Danse des Sauvages.",0,"Rameau Les Indes galantes Danse des sauvages"],
+ ["BA",1742,"Le Messie","Georg Friedrich Haendel","o","Oratorio créé à Dublin, rendu célèbre par son « Alléluia ».",0,"Haendel Messie Hallelujah"],
+ ["CL",1762,"Orphée et Eurydice","Christoph Willibald Gluck","o","Gluck réforme l'opéra pour le rendre plus simple et plus expressif.",0,"Gluck Danse des esprits bienheureux"],
+ ["CL",1786,"Les Noces de Figaro","Wolfgang Amadeus Mozart","o","Opéra-bouffe d'après Beaumarchais, créé à Vienne.",0,"Mozart Noces de Figaro ouverture"],
+ ["CL",1787,"Une petite musique de nuit","Wolfgang Amadeus Mozart","o","Sérénade pour cordes, l'une des musiques classiques les plus connues au monde.",0,"Mozart Eine kleine Nachtmusik"],
+ ["CL",1791,"La Flûte enchantée","Wolfgang Amadeus Mozart","o","Dernier opéra de Mozart, avec l'air virtuose de la Reine de la Nuit.",0,"Mozart Reine de la nuit air"],
+ ["CL",1792,"Symphonie « La Surprise »","Joseph Haydn","o","Un énorme accord fortissimo surgit au milieu d'un passage très doux… pour réveiller le public !",0,"Haydn Symphonie 94 Surprise andante"],
+ ["CL",1808,"5e Symphonie","Ludwig van Beethoven","o","Son motif de 4 notes « ta-ta-ta-taaa » est l'un des plus célèbres de l'histoire.",0,"Beethoven Symphonie 5"],
+ ["CL",1810,"Lettre à Élise","Ludwig van Beethoven","o","Petite pièce pour piano, découverte et publiée après la mort de Beethoven.",1,"Beethoven Lettre à Élise"],
+ ["RO",1815,"Le Roi des aulnes","Franz Schubert","o","Lied pour voix et piano d'après Goethe : le piano imite le galop du cheval.",0,"Schubert Erlkönig"],
+ ["CL",1824,"9e Symphonie","Ludwig van Beethoven","o","Avec chœur final « Ode à la joie », aujourd'hui hymne de l'Union européenne. Beethoven est alors sourd.",0,"Beethoven Ode à la joie 9e symphonie"],
+ ["RO",1830,"Symphonie fantastique","Hector Berlioz","o","Symphonie qui raconte une histoire (musique à programme), avec une « idée fixe ».",0,"Berlioz Symphonie fantastique Marche au supplice"],
+ ["RO",1832,"Nocturnes op. 9","Frédéric Chopin","o","Chopin, installé à Paris, publie ces pièces rêveuses pour piano.",0,"Chopin Nocturne op 9 no 2"],
+ ["RO",1846,"Invention du saxophone","Adolphe Sax","i","Le Belge Adolphe Sax dépose le brevet du saxophone, instrument en cuivre… mais de la famille des bois !",0,"saxophone son histoire Adolphe Sax"],
+ ["RO",1853,"La Traviata","Giuseppe Verdi","o","Opéra italien avec le célèbre air à boire « Libiamo ».",0,"Verdi Traviata Libiamo"],
+ ["RO",1865,"Tristan et Isolde","Richard Wagner","o","Opéra dont l'harmonie très audacieuse annonce la musique moderne.",0,"Wagner Tristan prélude"],
+ ["RO",1869,"Danses hongroises","Johannes Brahms","o","Inspirées de la musique tzigane, d'abord pour piano à quatre mains.",0,"Brahms Danse hongroise 5"],
+ ["RO",1874,"Tableaux d'une exposition","Modeste Moussorgski","o","Suite pour piano inspirée de tableaux, orchestrée plus tard par Ravel.",0,"Moussorgski Tableaux d'une exposition grande porte de Kiev"],
+ ["RO",1875,"Carmen","Georges Bizet","o","Opéra français créé à Paris, avec la Habanera « L'amour est un oiseau rebelle ».",0,"Bizet Carmen Habanera"],
+ ["RO",1876,"Peer Gynt","Edvard Grieg","o","Musique de scène norvégienne : « Au matin » et « Dans l'antre du roi de la montagne ».",0,"Grieg Antre du roi de la montagne"],
+ ["RO",1877,"Invention du phonographe","Thomas Edison","i","Pour la première fois, on peut enregistrer un son et le réécouter.",0,"Edison phonographe premier enregistrement"],
+ ["RO",1886,"Le Carnaval des animaux","Camille Saint-Saëns","o","Fantaisie zoologique avec le Lion, l'Aquarium, le Cygne…",0,"Saint-Saëns Carnaval des animaux Aquarium"],
+ ["RO",1888,"Gymnopédies","Erik Satie","o","Pièces pour piano très calmes et dépouillées, à contre-courant de l'époque.",0,"Satie Gymnopédie 1"],
+ ["RO",1892,"Casse-Noisette","Piotr Ilitch Tchaïkovski","o","Ballet de Noël avec la Danse de la Fée Dragée et son célesta.",0,"Tchaikovski Danse de la fée dragée"],
+ ["RO",1893,"Symphonie du Nouveau Monde","Antonín Dvořák","o","Écrite aux États-Unis par un compositeur tchèque.",0,"Dvorak Symphonie du Nouveau Monde 4e mouvement"],
+ ["XX",1894,"Prélude à l'après-midi d'un faune","Claude Debussy","o","La flûte ouvre une musique impressionniste, toute en couleurs et en flou.",0,"Debussy Prélude à l'après-midi d'un faune"],
+ ["XX",1912,"Pierrot lunaire","Arnold Schoenberg","o","Voix entre parlé et chanté (Sprechgesang) et musique atonale.",0,"Schoenberg Pierrot lunaire"],
+ ["XX",1913,"Le Sacre du printemps","Igor Stravinsky","o","Création au théâtre des Champs-Élysées : rythmes sauvages… et scandale dans la salle !",0,"Stravinsky Sacre du printemps"],
+ ["XX",1917,"Premier disque de jazz","Original Dixieland Jass Band","e","« Livery Stable Blues » : le jazz de La Nouvelle-Orléans arrive sur disque.",0,"Original Dixieland Jass Band Livery Stable Blues"],
+ ["XX",1920,"Invention du thérémine","Léon Theremin","i","Un instrument électronique qui se joue… sans le toucher, en bougeant les mains dans l'air.",1,"thérémine démonstration"],
+ ["XX",1924,"Rhapsody in Blue","George Gershwin","o","Rencontre du jazz et de la musique symphonique, ouverte par un glissando de clarinette.",0,"Gershwin Rhapsody in Blue"],
+ ["XX",1928,"Boléro","Maurice Ravel","o","Un seul thème répété avec un crescendo de 15 minutes et une caisse claire obstinée.",0,"Ravel Boléro"],
+ ["XX",1936,"Pierre et le Loup","Sergueï Prokofiev","o","Conte musical où chaque personnage est joué par un instrument.",0,"Prokofiev Pierre et le loup"],
+ ["XX",1937,"Carmina Burana","Carl Orff","o","Cantate dont le chœur « O Fortuna » est repris dans de nombreux films et pubs.",0,"Orff O Fortuna"],
+ ["XX",1947,"La Vie en rose","Édith Piaf","o","Chanson écrite par Piaf elle-même, devenue un symbole de la France.",0,"Edith Piaf La vie en rose"],
+ ["XX",1948,"Étude aux chemins de fer","Pierre Schaeffer","o","Naissance de la musique concrète : des bruits de trains enregistrés deviennent musique.",0,"Pierre Schaeffer Étude aux chemins de fer"],
+ ["XX",1952,"4′33″","John Cage","o","Le pianiste ne joue aucune note : la musique, ce sont les bruits de la salle.",0,"John Cage 4'33"],
+ ["XX",1956,"Heartbreak Hotel","Elvis Presley","o","Premier grand succès du « King » du rock'n'roll.",0,"Elvis Presley Heartbreak Hotel"],
+ ["XX",1962,"Love Me Do","The Beatles","o","Premier single des Beatles, groupe de Liverpool.",0,"The Beatles Love Me Do"],
+ ["XX",1964,"Synthétiseur Moog","Robert Moog","i","Un des premiers synthétiseurs : il fabrique des sons avec l'électricité.",0,"Moog synthesizer histoire"],
+ ["XX",1967,"What a Wonderful World","Louis Armstrong","o","La voix rauque du trompettiste de jazz chante la beauté du monde.",0,"Louis Armstrong What a Wonderful World"],
+ ["XX",1969,"Festival de Woodstock","Jimi Hendrix, Joan Baez…","e","Trois jours de musique et de paix devant près de 400 000 personnes aux États-Unis.",0,"Woodstock 1969 Jimi Hendrix"],
+ ["XX",1972,"Clapping Music","Steve Reich","o","Musique répétitive pour deux personnes qui frappent dans leurs mains, avec un décalage.",0,"Steve Reich Clapping Music"],
+ ["XX",1975,"Bohemian Rhapsody","Queen","o","Une chanson rock en plusieurs parties, avec un passage façon opéra.",0,"Queen Bohemian Rhapsody"],
+ ["XX",1976,"Oxygène","Jean-Michel Jarre","o","Album de musique électronique française vendu dans le monde entier.",0,"Jean-Michel Jarre Oxygène 4"],
+ ["XX",1979,"Le Walkman","Sony","i","Le baladeur à cassette : on écoute sa musique partout, avec un casque.",0,"Walkman Sony 1979 histoire"],
+ ["XX",1982,"Première Fête de la musique","Jack Lang, Maurice Fleuret","e","Le 21 juin, tout le monde est invité à jouer dans la rue. L'idée fait le tour du monde.",0,"Fête de la musique 1982"],
+ ["XX",1983,"Norme MIDI","Fabricants d'instruments","i","Un langage commun qui permet aux claviers et aux ordinateurs de « se parler ».",0,"MIDI explication"],
+ ["XX",1984,"Envole-moi","Jean-Jacques Goldman","o","Chanson pop française sur l'envie de s'échapper et de s'en sortir.",0,"Jean-Jacques Goldman Envole-moi"],
+ ["XX",1997,"Homogenic","Björk","o","Album de l'Islandaise qui mêle cordes classiques et rythmes électroniques.",0,"Björk Jóga"],
+ ["XX",2001,"Lancement de l'iPod","Apple","i","Un baladeur qui contient « 1 000 chansons dans la poche » au format MP3.",0,"iPod 2001 présentation"],
+ ["XX",2008,"Lancement de Spotify","Daniel Ek","i","Le streaming : on écoute la musique en ligne sans l'acheter.",0,"histoire du streaming musical"],
+ ["XX",2009,"Alors on danse","Stromae","o","Chanson électro du Belge Stromae, n°1 dans de nombreux pays d'Europe.",0,"Stromae Alors on danse"],
+ // --- cartes supplémentaires ---
+ ["MA",1280,"Cantigas de Santa Maria","Alphonse X le Sage","o","Plus de 400 chansons en l'honneur de la Vierge, réunies à la cour du roi de Castille.",1,"Cantigas de Santa Maria"],
+ ["MA",1322,"Traité Ars nova","Philippe de Vitry","i","Nouvelle façon d'écrire les rythmes : la musique devient plus libre et plus variée.",1,"Philippe de Vitry Ars nova motet"],
+ ["MA",1399,"Llibre Vermell de Montserrat","Pèlerins de Montserrat","o","Manuscrit de chants et danses pour les pèlerins, comme « Ad mortem festinamus ».",1,"Llibre Vermell Ad mortem festinamus"],
+ ["RE",1505,"El Grillo","Josquin des Prez","o","Chanson à 4 voix qui imite le chant du grillon.",0,"Josquin El Grillo"],
+ ["RE",1551,"Danserye","Tielman Susato","o","Recueil de danses instrumentales de la Renaissance (ronde, basse danse…).",0,"Susato Danserye La Mourisque"],
+ ["RE",1570,"Spem in alium","Thomas Tallis","o","Un motet anglais impressionnant écrit pour 40 voix différentes !",1,"Tallis Spem in alium"],
+ ["RE",1581,"Ballet comique de la reine","Cour d'Henri III","e","Considéré comme le premier ballet de cour : danse, musique et poésie réunies.",0,"Ballet comique de la reine 1581"],
+ ["RE",1589,"Orchésographie (Belle qui tiens ma vie)","Thoinot Arbeau","o","Un manuel de danse avec des airs célèbres comme la pavane « Belle qui tiens ma vie ».",0,"Arbeau Belle qui tiens ma vie"],
+ ["RE",1600,"Flow, my tears","John Dowland","o","Chanson mélancolique anglaise pour voix et luth.",0,"Dowland Flow my tears"],
+ ["BA",1690,"Te Deum (prélude)","Marc-Antoine Charpentier","o","Son prélude est devenu l'indicatif de l'Eurovision.",1,"Charpentier Te Deum prélude"],
+ ["BA",1714,"Concerti grossi op. 6","Arcangelo Corelli","o","Dialogue entre un petit groupe de solistes et l'orchestre : le concerto grosso.",0,"Corelli concerto grosso op 6 no 8 Noël"],
+ ["BA",1717,"Les Barricades mystérieuses","François Couperin","o","Pièce pour clavecin au titre énigmatique, en notes qui s'enchaînent sans fin.",0,"Couperin Barricades mystérieuses"],
+ ["BA",1727,"Passion selon saint Matthieu","J.-S. Bach","o","Immense œuvre sacrée pour deux chœurs et deux orchestres.",0,"Bach Passion selon saint Matthieu Kommt ihr Töchter"],
+ ["BA",1733,"Sarabande","Georg Friedrich Haendel","o","Danse lente et solennelle pour clavecin, reprise dans le film Barry Lyndon.",0,"Haendel Sarabande"],
+ ["BA",1736,"Stabat Mater","Giovanni Battista Pergolèse","o","Œuvre sacrée pour deux voix, écrite par un compositeur mort à 26 ans.",0,"Pergolèse Stabat Mater"],
+ ["CL",1756,"Naissance de Mozart","W. A. Mozart","e","Mozart naît à Salzbourg. Enfant prodige, il compose dès 5 ans.",0,"Mozart enfant prodige"],
+ ["CL",1771,"Menuet","Luigi Boccherini","o","Menuet célèbre extrait d'un quintette à cordes.",0,"Boccherini Menuet"],
+ ["CL",1783,"Marche turque","W. A. Mozart","o","Finale de la Sonate pour piano n°11, imitant les fanfares militaires turques.",1,"Mozart Marche turque"],
+ ["CL",1792,"La Marseillaise","Rouget de Lisle","o","Chant de guerre pour l'armée du Rhin, devenu l'hymne national français.",0,"La Marseillaise chœur"],
+ ["CL",1797,"Quatuor « L'Empereur »","Joseph Haydn","o","Son thème est devenu l'hymne national de l'Allemagne.",0,"Haydn quatuor Empereur 2e mouvement"],
+ ["CL",1801,"Sonate « Clair de lune »","Ludwig van Beethoven","o","Sonate pour piano au premier mouvement lent et rêveur.",0,"Beethoven Sonate Clair de lune"],
+ ["RO",1816,"Le Barbier de Séville","Gioachino Rossini","o","Opéra-bouffe avec l'air de Figaro « Largo al factotum ».",0,"Rossini Largo al factotum"],
+ ["RO",1820,"24 Caprices","Niccolò Paganini","o","Pièces pour violon d'une virtuosité diabolique.",0,"Paganini Caprice 24"],
+ ["RO",1838,"Scènes d'enfants (Rêverie)","Robert Schumann","o","Petites pièces pour piano sur le monde de l'enfance.",0,"Schumann Rêverie Träumerei"],
+ ["RO",1842,"Marche nuptiale","Felix Mendelssohn","o","Extraite du Songe d'une nuit d'été, jouée depuis dans de nombreux mariages.",0,"Mendelssohn Marche nuptiale"],
+ ["RO",1847,"Rhapsodie hongroise n°2","Franz Liszt","o","Pièce pour piano très virtuose inspirée de la musique tzigane.",0,"Liszt Rhapsodie hongroise 2"],
+ ["RO",1858,"Orphée aux Enfers (Galop infernal)","Jacques Offenbach","o","Opérette dont le galop est devenu la musique du « French cancan ».",0,"Offenbach Galop infernal cancan"],
+ ["RO",1867,"Le Beau Danube bleu","Johann Strauss fils","o","La valse viennoise la plus célèbre, jouée au concert du Nouvel An.",0,"Strauss Beau Danube bleu"],
+ ["RO",1868,"Berceuse","Johannes Brahms","o","Mélodie douce pour endormir un bébé, connue dans le monde entier.",0,"Brahms Berceuse Wiegenlied"],
+ ["RO",1870,"La Walkyrie","Richard Wagner","o","Opéra contenant la célèbre « Chevauchée des Walkyries ».",0,"Wagner Chevauchée des Walkyries"],
+ ["RO",1874,"Danse macabre","Camille Saint-Saëns","o","À minuit, la Mort joue du violon et les squelettes dansent (xylophone !).",0,"Saint-Saëns Danse macabre"],
+ ["RO",1877,"Le Lac des cygnes","Piotr Ilitch Tchaïkovski","o","Ballet romantique sur une princesse changée en cygne.",0,"Tchaikovski Lac des cygnes thème"],
+ ["RO",1887,"Pavane","Gabriel Fauré","o","Pièce élégante et mélancolique inspirée d'une danse de la Renaissance.",0,"Fauré Pavane"],
+ ["RO",1888,"Shéhérazade","Nikolaï Rimski-Korsakov","o","Suite symphonique inspirée des Mille et Une Nuits, avec un violon solo.",0,"Rimski-Korsakov Shéhérazade"],
+ ["RO",1896,"La Bohème","Giacomo Puccini","o","Opéra italien sur de jeunes artistes pauvres à Paris.",0,"Puccini Che gelida manina"],
+ ["RO",1897,"L'Apprenti sorcier","Paul Dukas","o","Poème symphonique rendu célèbre par le film Fantasia.",0,"Dukas L'Apprenti sorcier"],
+ ["RO",1900,"Le Vol du bourdon","Nikolaï Rimski-Korsakov","o","Interlude d'opéra qui imite le vol rapide d'un bourdon.",0,"Rimski-Korsakov Vol du bourdon"],
+ ["RO",1901,"Pomp and Circumstance n°1","Edward Elgar","o","Marche anglaise jouée lors des remises de diplômes.",0,"Elgar Pomp and Circumstance 1"],
+ ["XX",1902,"The Entertainer","Scott Joplin","o","Célèbre ragtime pour piano, ancêtre du jazz.",0,"Scott Joplin The Entertainer"],
+ ["XX",1918,"Les Planètes","Gustav Holst","o","Suite pour orchestre : chaque mouvement évoque une planète, comme Mars.",0,"Holst Mars Planètes"],
+ ["XX",1927,"Le Chanteur de jazz","Cinéma parlant","e","Premier long métrage parlant et chantant : fin du cinéma muet.",0,"The Jazz Singer 1927"],
+ ["XX",1928,"Ondes Martenot","Maurice Martenot","i","Instrument électronique français au son planant, utilisé par Messiaen.",0,"ondes Martenot démonstration"],
+ ["XX",1931,"Ionisation","Edgard Varèse","o","Une des premières œuvres pour percussions seules (et sirènes !).",0,"Varèse Ionisation"],
+ ["XX",1932,"Première guitare électrique","Rickenbacker « Frying Pan »","i","Une guitare à micro électrique, surnommée « la poêle à frire ».",1,"Rickenbacker Frying Pan guitare"],
+ ["XX",1939,"In the Mood","Glenn Miller","o","Tube de l'ère du swing et des big bands.",0,"Glenn Miller In the Mood"],
+ ["XX",1941,"Quatuor pour la fin du Temps","Olivier Messiaen","o","Composé et créé dans un camp de prisonniers pendant la guerre.",0,"Messiaen Quatuor pour la fin du temps"],
+ ["XX",1946,"La Mer","Charles Trenet","o","Chanson française parmi les plus reprises au monde.",0,"Charles Trenet La Mer"],
+ ["XX",1948,"Disque microsillon 33 tours","Columbia Records","i","Le disque vinyle long : environ 20 minutes de musique par face.",0,"histoire du disque vinyle 33 tours"],
+ ["XX",1954,"Rock Around the Clock","Bill Haley & His Comets","o","Un des premiers grands tubes du rock'n'roll.",0,"Bill Haley Rock Around the Clock"],
+ ["XX",1957,"West Side Story","Leonard Bernstein","o","Comédie musicale : Roméo et Juliette dans les rues de New York.",0,"West Side Story America"],
+ ["XX",1958,"Johnny B. Goode","Chuck Berry","o","Riff de guitare légendaire du rock'n'roll.",0,"Chuck Berry Johnny B Goode"],
+ ["XX",1959,"Kind of Blue","Miles Davis","o","L'album de jazz le plus vendu de l'histoire (« So What »).",0,"Miles Davis So What"],
+ ["XX",1959,"Ne me quitte pas","Jacques Brel","o","Chanson bouleversante du Belge Jacques Brel.",0,"Jacques Brel Ne me quitte pas"],
+ ["XX",1963,"Blowin' in the Wind","Bob Dylan","o","Chanson folk qui pose des questions sur la paix et la liberté.",0,"Bob Dylan Blowin in the wind"],
+ ["XX",1965,"La Bohème","Charles Aznavour","o","Chanson sur la vie d'artiste à Montmartre.",0,"Aznavour La Bohème"],
+ ["XX",1966,"Le Bon, la Brute et le Truand","Ennio Morricone","o","Musique de western avec sifflements, guitare et cris.",0,"Morricone Le bon la brute et le truand thème"],
+ ["XX",1974,"Autobahn","Kraftwerk","o","Groupe allemand pionnier de la musique électronique.",0,"Kraftwerk Autobahn"],
+ ["XX",1977,"Star Wars","John Williams","o","Thème pour orchestre symphonique d'une saga célèbre.",0,"John Williams Star Wars main theme"],
+ ["XX",1978,"Spiegel im Spiegel","Arvo Pärt","o","Musique minimaliste et apaisante pour violon et piano.",0,"Arvo Pärt Spiegel im Spiegel"],
+ ["XX",1979,"Rapper's Delight","The Sugarhill Gang","o","Le premier tube du rap.",0,"Sugarhill Gang Rapper's Delight"],
+ ["XX",1982,"Thriller","Michael Jackson","o","L'album le plus vendu de tous les temps, avec un clip mythique.",0,"Michael Jackson Thriller"],
+ ["XX",1990,"Bouge de là","MC Solaar","o","Un des premiers succès du rap français.",0,"MC Solaar Bouge de là"],
+ ["XX",1991,"Smells Like Teen Spirit","Nirvana","o","Hymne du rock grunge.",0,"Nirvana Smells Like Teen Spirit"],
+ ["XX",1994,"Le Roi Lion","Hans Zimmer","o","Musique de film mêlant orchestre et chœurs africains.",0,"Hans Zimmer Roi Lion"],
+ ["XX",1998,"Believe","Cher","o","Premier grand tube utilisant l'Auto-Tune comme effet sur la voix.",0,"Cher Believe"],
+ ["XX",2000,"One More Time","Daft Punk","o","Tube de la « French Touch », musique électronique française.",0,"Daft Punk One More Time"],
+ ["XX",2001,"Amélie Poulain","Yann Tiersen","o","Musique de film avec accordéon, piano et toy piano.",0,"Yann Tiersen Comptine d'un autre été"],
+ ["XX",2005,"Création de YouTube","Trois anciens de PayPal","i","Le site de vidéos change la façon de découvrir la musique.",0,"histoire de YouTube"],
+ ["XX",2010,"Rolling in the Deep","Adele","o","Chanson soul-pop d'une chanteuse britannique.",0,"Adele Rolling in the Deep"],
+ ["XX",2012,"Gangnam Style","Psy","o","Première vidéo à dépasser un milliard de vues sur YouTube.",0,"Psy Gangnam Style"],
+ ["XX",2013,"Get Lucky","Daft Punk","o","Tube disco-funk avec Pharrell Williams et Nile Rodgers.",0,"Daft Punk Get Lucky"],
+ ["XX",2018,"Djadja","Aya Nakamura","o","Tube afropop, très écouté dans le monde entier.",0,"Aya Nakamura Djadja"],
+ ["XX",2019,"Balance ton quoi","Angèle","o","Chanson pop belge, engagée contre le sexisme.",0,"Angèle Balance ton quoi"]
+].map((a,i)=>({id:i,p:a[0],y:a[1],t:a[2],w:a[3],k:a[4],f:a[5],v:a[6],q:a[7],yt:YT[i],an:AN[i]}));
+
+const ICON = {
+ o:'<path d="M15 3v11.5a3.5 3.5 0 1 1-2-3.2V7l-5 1.2v8.3a3.5 3.5 0 1 1-2-3.2V6z" fill="currentColor"/>',
+ i:'<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 19h6v2H9z" fill="currentColor"/>',
+ e:'<path d="M5 3h2v18H5zM8 4h11l-2.5 4L19 12H8z" fill="currentColor"/>'
+};
+const KIND = {o:"Œuvre",i:"Invention",e:"Événement"};
+const ytWatch = id => "https://www.youtube.com/watch?v=" + id;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const store = { get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+
+// ---------- RÉGLAGES ----------
+const cfg = Object.assign({mode:"solo",teams:2,names:["Équipe Bach","Équipe Mozart","Équipe Chopin","Équipe Debussy","Équipe Piaf","Équipe Goldman"],periods:Object.keys(PERIODS),count:20,lives:5}, store.get("frise-cfg",{}));
+if(typeof cfg.lives!=="number") cfg.lives=5;
+
+function renderSetup(){
+  document.querySelectorAll("#modeOpts .opt").forEach(o=>o.classList.toggle("on",o.dataset.mode===cfg.mode));
+  $("teamBox").classList.toggle("hidden",cfg.mode!=="equipes");
+  $("livesBox").classList.toggle("hidden",cfg.mode!=="solo");
+  document.querySelectorAll("#livesOpts .opt").forEach(o=>o.classList.toggle("on",+o.dataset.l===cfg.lives));
+  document.querySelectorAll("#teamCountOpts .opt").forEach(o=>o.classList.toggle("on",+o.dataset.n===cfg.teams));
+  $("teamNames").innerHTML = Array.from({length:cfg.teams},(_,i)=>`<input data-i="${i}" value="${esc(cfg.names[i]||"Équipe "+(i+1))}" class="w-full rounded-xl px-3 py-2 text-[16px] text-[#2a1015]" aria-label="Nom équipe ${i+1}">`).join("");
+  $("periodOpts").innerHTML = Object.keys(PERIODS).map(k=>`<div class="opt ${cfg.periods.includes(k)?"on":""}" data-p="${k}"><span class="inline-block w-3 h-3 rounded-full mr-1 align-middle" style="background:${PERIODS[k].c}"></span>${PERIODS[k].n}</div>`).join("");
+  document.querySelectorAll("#countOpts .opt").forEach(o=>o.classList.toggle("on",+o.dataset.c===cfg.count));
+  const n = CARDS.filter(c=>cfg.periods.includes(c.p)).length;
+  $("avail").textContent = n+" cartes disponibles avec ces périodes.";
+  $("startBtn").disabled = n<3; $("startBtn").style.opacity = n<3?.4:1;
+  store.set("frise-cfg",cfg);
+}
+$("modeOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.mode=o.dataset.mode;renderSetup()}});
+$("teamCountOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.teams=+o.dataset.n;renderSetup()}});
+$("teamNames").addEventListener("input",e=>{cfg.names[+e.target.dataset.i]=e.target.value;store.set("frise-cfg",cfg)});
+$("periodOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(!o)return;const p=o.dataset.p;cfg.periods=cfg.periods.includes(p)?cfg.periods.filter(x=>x!==p):cfg.periods.concat(p);renderSetup()});
+$("livesOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.lives=+o.dataset.l;renderSetup()}});
+$("countOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.count=+o.dataset.c;renderSetup()}});
+$("rulesBtn").addEventListener("click",()=>$("rules").classList.toggle("hidden"));
+
+// ---------- JEU ----------
+let G = null;
+function show(id){["setup","game","end"].forEach(s=>$(s).classList.toggle("hidden",s!==id));window.scrollTo(0,0)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function start(){
+  const pool = shuffle(CARDS.filter(c=>cfg.periods.includes(c.p)));
+  const deck = pool.slice(0,Math.min(cfg.count+1,pool.length));
+  const players = cfg.mode==="solo" ? [{name:"Toi",score:0}] : Array.from({length:cfg.teams},(_,i)=>({name:(cfg.names[i]||"").trim()||"Équipe "+(i+1),score:0}));
+  G = {deck, line:[Object.assign({},deck.shift(),{st:"start"})], players, turn:0, lives:cfg.lives, maxLives:cfg.lives, cur:null, waiting:false, streak:0, best:0, total:deck.length};
+  show("game"); draw();
+}
+function draw(){
+  G.waiting=false; G.cur = G.deck.shift()||null;
+  if(!G.cur){finish();return}
+  $("feedback").classList.add("hidden");
+  render();
+}
+// Illustrations par période (viewBox 0 0 140 60), couleur c
+const ART = {
+ MA:c=>`<g fill="${c}" opacity=".18"><rect x="8" y="14" width="5" height="5"/><rect x="18" y="20" width="5" height="5"/><rect x="28" y="12" width="5" height="5"/><rect x="108" y="18" width="5" height="5"/><rect x="118" y="10" width="5" height="5"/><rect x="128" y="22" width="5" height="5"/></g>
+  <g stroke="${c}" stroke-opacity=".25"><path d="M4 12h38M4 18h38M4 24h38M4 30h38M100 12h38M100 18h38M100 24h38M100 30h38"/></g>
+  <path d="M50 60V30Q70 2 90 30v30z" fill="${c}"/><path d="M55 60V31Q70 10 85 31v29z" fill="#fff" opacity=".9"/>
+  <g fill="${c}" opacity=".85"><path d="M57 34h12v12H57zM71 34h12v12H71zM57 48h12v12H57zM71 48h12v12H71z"/></g>
+  <circle cx="70" cy="24" r="5" fill="#ffcf4a"/><circle cx="70" cy="24" r="2" fill="${c}"/>`,
+ RE:c=>`<g transform="rotate(-28 70 32)"><ellipse cx="58" cy="34" rx="24" ry="18" fill="${c}"/><ellipse cx="58" cy="34" rx="24" ry="18" fill="none" stroke="#fff" stroke-opacity=".4" stroke-dasharray="3 3"/>
+  <circle cx="62" cy="32" r="6" fill="#fff" opacity=".9"/><circle cx="62" cy="32" r="3.5" fill="none" stroke="${c}"/>
+  <rect x="80" y="30" width="38" height="6" rx="2" fill="${c}"/><path d="M118 30l10-6v14l-10-2z" fill="${c}"/>
+  <path d="M38 33h80M38 35h80" stroke="#fff" stroke-opacity=".7" stroke-width=".6"/></g>
+  <g fill="#ffcf4a"><circle cx="14" cy="14" r="2"/><circle cx="126" cy="50" r="2"/><circle cx="22" cy="48" r="1.5"/></g>`,
+ BA:c=>`<g fill="${c}">${[0,1,2,3,4,5,6].map(i=>{const h=[22,30,38,46,38,30,22][i],x=42+i*8.5;return `<rect x="${x}" y="${58-h}" width="6" height="${h}" rx="3"/><rect x="${x+1.5}" y="${58-h+6}" width="3" height="2" fill="#fff" opacity=".7"/>`}).join("")}</g>
+  <path d="M10 50c0-14 14-14 14-4s-10 6-8 0M130 50c0-14-14-14-14-4s10 6 8 0" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M36 58h68" stroke="${c}" stroke-width="3"/><circle cx="70" cy="6" r="3" fill="#ffcf4a"/>`,
+ CL:c=>`<g transform="rotate(20 70 30)"><path d="M70 6c-9 0-12 6-10 11-6 2-9 7-9 13 0 9 7 16 19 16s19-7 19-16c0-6-3-11-9-13 2-5-1-11-10-11z" fill="${c}"/>
+  <path d="M64 24c2 3 2 7 0 10M76 24c-2 3-2 7 0 10" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <rect x="68.5" y="-14" width="3" height="22" fill="${c}"/><circle cx="70" cy="-15" r="3" fill="${c}"/>
+  <path d="M68 40h4" stroke="#fff" stroke-width="2"/></g>
+  <path d="M14 46q14-20 28 0M98 46q14-20 28 0" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="2"/>
+  <g fill="#ffcf4a"><circle cx="28" cy="20" r="2"/><circle cx="112" cy="20" r="2"/></g>`,
+ RO:c=>`<path d="M30 52h60l-4-14c-3-10-14-16-26-16H34c-4 0-6 3-6 6v24z" fill="${c}"/>
+  <rect x="28" y="44" width="60" height="5" fill="#fff"/><g fill="${c}">${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${31+i*7}" y="44" width="2.4" height="3"/>`).join("")}</g>
+  <path d="M36 52v7M82 52v7" stroke="${c}" stroke-width="2.5"/>
+  <path d="M116 8a12 12 0 1 0 10 18 10 10 0 1 1-10-18z" fill="#ffcf4a"/>
+  <g fill="${c}" opacity=".5"><circle cx="104" cy="36" r="1.5"/><circle cx="128" cy="44" r="1.2"/><circle cx="12" cy="16" r="1.5"/><circle cx="20" cy="34" r="1.1"/></g>`,
+ XX:c=>`<circle cx="62" cy="32" r="26" fill="#1b1b1f"/><g fill="none" stroke="#fff" stroke-opacity=".14"><circle cx="62" cy="32" r="21"/><circle cx="62" cy="32" r="17"/><circle cx="62" cy="32" r="13"/></g>
+  <circle cx="62" cy="32" r="8" fill="${c}"/><circle cx="62" cy="32" r="1.6" fill="#fff"/>
+  <path d="M96 6v22l-14 10" stroke="#9aa0a6" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="78" y="34" width="8" height="6" rx="1.5" fill="#9aa0a6"/>
+  <path d="M108 22q6 8 0 16M116 16q10 14 0 28M124 10q14 20 0 40" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M14 18l6 10h-5l4 10" stroke="#ffcf4a" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`
+};
+function cardHTML(c,reveal,big){
+  const P=PERIODS[c.p];
+  const yr = reveal ? (c.v?'<span class="text-[11px] font-sans font-extrabold mr-1 opacity-90">vers</span>':"")+c.y : "? ? ? ?";
+  return `<div class="card ${big?"big deal":""} ${c.st==="bad"?"bad":""} ${c.st==="new"?"good":""}" data-id="${c.id}" style="--pc:${P.c}">
+    <div class="art" style="background:linear-gradient(180deg,${P.c}26,${P.c}0d)">
+      <svg viewBox="0 0 140 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${ART[c.p](P.c)}</svg>
+      <span class="chip absolute left-2 top-2" style="background:${P.c}">${P.n}</span>
+      <span class="kind" title="${KIND[c.k]}"><svg width="14" height="14" viewBox="0 0 24 24" style="color:${P.c}" aria-label="${KIND[c.k]}">${ICON[c.k]}</svg></span>
+    </div>
+    <div class="px-3 pt-2 pb-1 flex flex-col gap-0.5 body">
+      <div class="font-extrabold leading-tight ${big?"text-lg":"text-[14px]"}">${esc(c.t)}</div>
+      <div class="text-[12.5px] opacity-70 leading-snug">${esc(c.w)}</div>
+    </div>
+    <div class="ribbon ${reveal?"":"hide"}"><span class="yr">${yr}</span></div>
+    <span class="corner tl">♪</span><span class="corner br">♫</span>
+  </div>`;
+}
+function render(){
+  // score
+  const sb = G.players.map((p,i)=>`<div class="rounded-xl px-3 py-1 font-extrabold ${i===G.turn&&G.players.length>1?"bg-yellow-300 text-[#4a0f1f]":"bg-white/10"}">${esc(p.name)} : ${p.score}</div>`).join("");
+  let lives = "";
+  if(cfg.mode==="solo"){
+    if(!G.maxLives) lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold" aria-label="vies illimitées">♥ ∞</div>`;
+    else if(G.maxLives<=7) lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold text-rose-300" aria-label="${G.lives} vies">${"♥".repeat(G.lives)}<span class="opacity-30">${"♥".repeat(G.maxLives-G.lives)}</span></div>`;
+    else lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold" aria-label="${G.lives} vies"><span class="text-rose-300">♥</span> ${G.lives} / ${G.maxLives}</div>`;
+  }
+  const streak = G.streak>1 ? `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold">Série ×${G.streak}</div>` : "";
+  $("scoreBar").innerHTML = sb+lives+streak;
+  // frise
+  let h = "";
+  G.line.forEach((c,i)=>{ h += slot(i) + cardHTML(c,true,false); });
+  h += slot(G.line.length);
+  $("line").innerHTML = h;
+  // main
+  $("turnLbl").textContent = G.cur ? (G.players.length>1 ? "À "+G.players[G.turn].name+" de jouer !" : "Où placer cette carte ?") : "";
+  $("hand").innerHTML = G.cur && !G.waiting ? cardHTML(G.cur,false,true) : "";
+  $("left").textContent = G.waiting ? "" : (G.deck.length+1)+" carte(s) restante(s) · glisse la carte ou touche un +";
+  G.line.forEach(c=>{if(c.st==="new")c.st="ok"});
+}
+const slot = i => `<button class="slot" data-slot="${i}" aria-label="Placer ici, position ${i+1}" ${G.waiting?"disabled style='visibility:hidden;width:8px'":""}>+</button>`;
+
+function anecHTML(c){
+  return c.an ? `<div class="mt-3 rounded-xl p-3" style="background:rgba(255,207,74,.12);border:1px solid rgba(255,207,74,.35)"><div class="text-xs font-extrabold text-yellow-200 mb-1">💡 Le savais-tu ?</div><div class="text-[15px]">${esc(c.an)}</div></div>` : "";
+}
+function listenHTML(c){
+  if(!c.yt && !c.q) return "";
+  return `<a class="listen mt-3" target="_blank" rel="noopener" href="${c.yt?ytWatch(c.yt):"https://www.youtube.com/results?search_query="+encodeURIComponent(c.q)}">
+      <svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="6" fill="#fff"/><path d="M13 6.5l9 5.5-9 5.5z" fill="#ff2d2d"/></svg>
+      <span>Écouter : ${esc(c.t)}</span></a>
+    <a class="inline-block text-sm underline opacity-70 mt-2" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.q)}">Pas la bonne vidéo ? Voir d'autres versions</a>`;
+}
+function showInfo(id){
+  const c = G && G.line.find(x=>x.id===id); if(!c) return;
+  const P=PERIODS[c.p];
+  $("infoTitle").textContent = c.t;
+  $("infoCard").innerHTML = cardHTML(Object.assign({},c,{st:""}),true,false);
+  $("infoBody").innerHTML = `<p class="mt-1 opacity-90">${esc(c.w)} · <b style="color:${P.c};filter:brightness(1.6)">${c.v?"vers ":""}${c.y}</b> · ${P.n} · ${KIND[c.k]}</p>
+    <p class="mt-3">${esc(c.f)}</p>${anecHTML(c)}${c.st==="bad"?'<p class="mt-2 text-sm text-rose-300">Cette carte avait été mal placée.</p>':""}${listenHTML(c)}`;
+  $("info").classList.remove("hidden");
+  $("infoClose").focus({preventScroll:true});
+}
+function hideInfo(){ $("info").classList.add("hidden"); }
+$("infoClose").addEventListener("click",hideInfo);
+$("info").addEventListener("click",e=>{ if(e.target.id==="info") hideInfo(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") hideInfo(); });
+
+function place(idx){
+  if(!G.cur||G.waiting)return;
+  const c=G.cur, prev=G.line[idx-1], next=G.line[idx];
+  const ok = (!prev||prev.y<=c.y) && (!next||c.y<=next.y);
+  const p = G.players[G.turn];
+  let at = idx;
+  if(ok){ p.score++; G.streak++; G.best=Math.max(G.best,G.streak); }
+  else { G.streak=0; if(cfg.mode==="solo" && G.maxLives)G.lives--; at = G.line.findIndex(x=>x.y>c.y); if(at<0)at=G.line.length; }
+  G.line.splice(at,0,Object.assign({},c,{st:ok?"new":"bad"}));
+  G.waiting=true; G.cur=null;
+  render();
+  // centrer la carte posée
+  const el = $("line").querySelector(`.card[data-id="${c.id}"]`);
+  if(el) el.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
+  if(!ok && el){ el.classList.add("shake"); }
+  const P=PERIODS[c.p];
+  const yt = listenHTML(c);
+  const over = cfg.mode==="solo" && G.maxLives>0 && G.lives<=0;
+  $("feedback").innerHTML = `
+    <div class="text-2xl font-black title ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo, bien placé !":"Raté…"}</div>
+    <p class="mt-1"><b>${esc(c.t)}</b> — ${esc(c.w)} : <b style="color:${P.c};filter:brightness(1.6)">${c.v?"vers ":""}${c.y}</b> (${P.n}).</p>
+    <p class="mt-2 opacity-90">${esc(c.f)}</p>${anecHTML(c)}${yt}
+    <div class="mt-4"><button id="nextBtn" class="btn bg-yellow-300 text-[#4a0f1f] w-full">${over?"Voir le résultat":(G.deck.length?"Carte suivante →":"Voir le résultat")}</button></div>`;
+  $("feedback").classList.remove("hidden");
+  $("nextBtn").focus({preventScroll:true});
+  $("nextBtn").addEventListener("click",()=>{
+    if(over){finish();return}
+    G.turn=(G.turn+1)%G.players.length; draw();
+  });
+}
+$("line").addEventListener("click",e=>{
+  const s=e.target.closest(".slot"); if(s){place(+s.dataset.slot);return}
+  const c=e.target.closest(".card"); if(c) showInfo(+c.dataset.id);
+});
+
+function finish(){
+  const ps = G.players.slice().sort((a,b)=>b.score-a.score);
+  const placed = G.line.length-1;
+  if(G.players.length===1){
+    const sc=G.players[0].score;
+    $("endTitle").textContent = (!G.maxLives || G.lives>0) ? "Frise terminée !" : "Plus de vies !";
+    $("endBody").innerHTML = `<p><b class="text-4xl text-yellow-300">${sc}</b> carte(s) bien placée(s) sur ${placed}.</p><p class="opacity-80 mt-1">Meilleure série : ${G.best}</p>`;
+    const rec=store.get("frise-record",0); if(sc>rec){store.set("frise-record",sc);$("endBody").innerHTML+=`<p class="mt-2 text-yellow-200 font-extrabold">Nouveau record !</p>`}else{$("endBody").innerHTML+=`<p class="opacity-70 mt-2">Record : ${rec}</p>`}
+  } else {
+    const top=ps[0].score, win=ps.filter(p=>p.score===top);
+    $("endTitle").textContent = win.length>1 ? "Égalité !" : win[0].name+" gagne !";
+    $("endBody").innerHTML = `<ol class="text-left inline-block mt-2">`+ps.map((p,i)=>`<li class="py-1"><span class="font-black text-yellow-300 mr-2">${i+1}.</span>${esc(p.name)} — <b>${p.score}</b> pt</li>`).join("")+`</ol>`;
+  }
+  show("end");
+}
+$("startBtn").addEventListener("click",start);
+$("againBtn").addEventListener("click",start);
+$("setupBtn").addEventListener("click",()=>{show("setup");renderSetup()});
+$("quitBtn").addEventListener("click",()=>{show("setup");renderSetup()});
+$("viewBtn").addEventListener("click",()=>{show("game");$("feedback").classList.add("hidden");$("turnLbl").textContent="Frise finale";$("hand").innerHTML="";$("left").textContent="";$("line").querySelectorAll(".slot").forEach(s=>s.style.display="none")});
+
+// ---------- GLISSER-DÉPOSER (doigt, stylet, souris) ----------
+const ghost=$("ghost"), track=$("track");
+let drag=null, hot=null, scrollTimer=null;
+$("hand").addEventListener("pointerdown",e=>{
+  const card=e.target.closest(".card"); if(!card||!G||!G.cur||G.waiting)return;
+  e.preventDefault();
+  drag={x:e.clientX,y:e.clientY,moved:false};
+  ghost.innerHTML=card.outerHTML; ghost.classList.remove("hidden");
+  ghost.style.left=e.clientX+"px"; ghost.style.top=e.clientY+"px";
+  card.style.opacity=.25; document.body.classList.add("dragging");
+  try{card.setPointerCapture(e.pointerId)}catch(err){}
+});
+document.addEventListener("pointermove",e=>{
+  if(!drag)return;
+  drag.moved=true; ghost.style.left=e.clientX+"px"; ghost.style.top=e.clientY+"px";
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  let s=el&&el.closest?el.closest(".slot"):null;
+  if(!s){ // emplacement le plus proche si on survole la frise
+    const r=track.getBoundingClientRect();
+    if(e.clientY>r.top-40&&e.clientY<r.bottom+40){let best=1e9;track.querySelectorAll(".slot").forEach(x=>{const b=x.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-e.clientX);if(d<best){best=d;s=x}})}
+  }
+  if(hot&&hot!==s)hot.classList.remove("hot"); hot=s; if(hot)hot.classList.add("hot");
+  const r=track.getBoundingClientRect(); clearInterval(scrollTimer);
+  if(e.clientY>r.top-60&&e.clientY<r.bottom+60){
+    const dir = e.clientX<r.left+70?-1:(e.clientX>r.right-70?1:0);
+    if(dir) scrollTimer=setInterval(()=>{track.scrollLeft+=dir*14},16);
+  }
+});
+function endDrag(){
+  if(!drag)return; clearInterval(scrollTimer);
+  ghost.classList.add("hidden"); document.body.classList.remove("dragging");
+  const c=$("hand").querySelector(".card"); if(c)c.style.opacity=1;
+  const target=hot; if(hot)hot.classList.remove("hot"); hot=null; drag=null;
+  if(target)place(+target.dataset.slot);
+}
+document.addEventListener("pointerup",endDrag);
+document.addEventListener("pointercancel",endDrag);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT")$("nextBtn").click()});
+
+renderSetup();
+}
+</script>
+</body>
+</html>
