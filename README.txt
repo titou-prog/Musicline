@@ -8,6 +8,7 @@ Principe : placer des cartes (œuvres, compositeurs, inventions) dans l'ordre ch
 - Une carte déjà posée peut être touchée à tout moment pour relire sa fiche et réécouter le morceau.
 - Mode solo ou en équipes, choix des périodes et du nombre de cartes.
 - Nombre de vies réglable (5 par défaut) ou mode vies illimitées.
+- « Signaler un bug » dans l'appli, et « Signaler une erreur sur cette carte » sur chaque fiche.
 - Compatible iPad (iOS 16).
 
 Mise en ligne : le fichier index.html à la racine du dépôt (GitHub Pages, branche main, dossier racine).
