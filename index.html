@@ -178,7 +178,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
       <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="34" height="46" rx="6" fill="#fff" transform="rotate(-10 23 33)"/><rect x="22" y="8" width="34" height="46" rx="6" fill="#ffcf4a" transform="rotate(8 39 31)"/><path d="M42 20v18a5 5 0 1 1-3-4.6V24l-8 2v14a5 5 0 1 1-3-4.6V22z" fill="#4a0f1f"/></svg>
       <div>
         <h1 class="title text-4xl md:text-5xl font-black leading-none">Musicline</h1>
-        <p class="opacity-80 mt-1">Classe les cartes dans l'ordre chronologique — de Hildegarde de Bingen à Angèle, en plus de 140 cartes.</p>
+        <p class="opacity-80 mt-1">Classe les cartes dans l'ordre chronologique — de Hildegarde de Bingen à Angèle, avec plus de 140 œuvres et 100 compositeurs.</p>
       </div>
     </div>
 
@@ -188,6 +188,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
         <div class="flex flex-wrap gap-2" id="modeOpts">
           <div class="opt on" data-mode="solo">Solo</div>
           <div class="opt" data-mode="equipes">Équipes · chacun son tour</div>
+        </div>
+      </div>
+      <div>
+        <h2 class="font-extrabold mb-2">Cartes</h2>
+        <div class="flex flex-wrap gap-2" id="contentOpts">
+          <div class="opt on" data-ct="oeuvres">Œuvres et inventions</div>
+          <div class="opt" data-ct="compositeurs">Compositeurs (date de naissance)</div>
+          <div class="opt" data-ct="melange">Mélange des deux</div>
         </div>
       </div>
       <div id="livesBox">
@@ -226,6 +234,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
         <p>• Deux dates identiques ? Les deux places sont acceptées.</p>
         <p>• Après chaque carte : une info à retenir et un lien pour l'écouter sur YouTube.</p>
         <p>• À tout moment, touche une carte déjà posée sur la frise pour relire sa fiche et la réécouter.</p>
+        <p>• Cartes <b>compositeurs</b> : on les place selon leur <b>année de naissance</b>. En mode mélange, elles se rangent parmi les œuvres selon cette même année.</p>
+      </div>
+    </div>
+
+    <div class="panel p-5 mt-5">
+      <h2 class="font-extrabold mb-1">Autres jeux avec les compositeurs</h2>
+      <p class="text-sm opacity-75 mb-3">Ils utilisent les périodes choisies ci-dessus.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button class="btn bg-white/10 text-left" data-go="vies"><div class="text-lg">📜 Frise des vies</div><div class="text-sm font-semibold opacity-75">Qui a vécu en même temps que qui ?</div></button>
+        <button class="btn bg-white/10 text-left" data-go="periode"><div class="text-lg">🎯 Quelle période ?</div><div class="text-sm font-semibold opacity-75">Range chaque compositeur dans sa période.</div></button>
+        <button class="btn bg-white/10 text-left" data-go="croises"><div class="text-lg">🤝 Se sont-ils croisés ?</div><div class="text-sm font-semibold opacity-75">Ont-ils vécu à la même époque ?</div></button>
       </div>
     </div>
   </div>
@@ -270,11 +289,36 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
   </div>
 </section>
 
+<!-- ÉCRAN FRISE DES VIES -->
+<section id="vies" class="hidden min-h-full flex flex-col">
+  <header class="flex flex-wrap items-center gap-3 px-4 pt-3">
+    <button class="btn bg-white/10 px-3" data-home aria-label="Retour aux réglages">←</button>
+    <h1 class="title text-2xl font-black">Frise des vies</h1>
+    <div id="viesPer" class="flex flex-wrap gap-2 ml-auto"></div>
+  </header>
+  <p class="px-4 mt-2 text-sm opacity-75">Chaque barre va de la naissance à la mort. Touche un compositeur : sa fiche s'ouvre et la bande dorée montre qui vivait en même temps que lui. Une barre qui s'estompe : compositeur vivant ; bord en pointillés : date approximative.</p>
+  <div id="viesWrap" class="mt-3 mx-3 mb-4 overflow-auto rounded-2xl" style="background:rgba(0,0,0,.25);-webkit-overflow-scrolling:touch;max-height:calc(100vh - 170px)">
+    <div id="viesIn" class="relative"></div>
+  </div>
+</section>
+
+<!-- ÉCRAN PETITS JEUX (Quelle période ? / Se sont-ils croisés ?) -->
+<section id="quiz" class="hidden min-h-full px-4 py-4">
+  <div class="max-w-2xl mx-auto">
+    <header class="flex flex-wrap items-center gap-3">
+      <button class="btn bg-white/10 px-3" data-home aria-label="Retour aux réglages">←</button>
+      <h1 id="qTitle" class="title text-2xl font-black"></h1>
+      <div id="qScore" class="flex flex-wrap gap-2 ml-auto"></div>
+    </header>
+    <div id="qBody" class="panel p-5 mt-4"></div>
+  </div>
+</section>
+
 <div id="ghost" class="hidden"></div>
 
 <!-- FICHE D'UNE CARTE DÉJÀ POSÉE -->
 <div id="info" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3" style="background:rgba(20,4,9,.7)" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
-  <div class="panel w-full max-w-lg p-5 flex gap-4 items-start" style="background:#3a0c18">
+  <div class="panel w-full max-w-lg p-5 flex gap-4 items-start overflow-y-auto" style="background:#3a0c18;max-height:92vh;-webkit-overflow-scrolling:touch">
     <div id="infoCard" class="hidden sm:block flex-none"></div>
     <div class="flex-1">
       <div class="flex items-start gap-2"><h2 id="infoTitle" class="title text-2xl font-black leading-tight flex-1"></h2>
@@ -292,8 +336,10 @@ const PERIODS = {
   BA:{n:"Baroque",c:"#c98a00"},
   CL:{n:"Classique",c:"#2f6fe0"},
   RO:{n:"Romantique",c:"#d93a4f"},
-  XX:{n:"XXe – XXIe",c:"#ef6c1a"}
+  MO:{n:"Moderne",c:"#ef6c1a"},
+  CO:{n:"Contemporain",c:"#b5369a"}
 };
+const SPAN = {MA:"jusqu'à 1400",RE:"1400 – 1600",BA:"1600 – 1750",CL:"1750 – 1820",RO:"1820 – 1900",MO:"1900 – 1950",CO:"depuis 1950"};
 // t = type : o (œuvre), i (invention), e (événement) ; v = date approximative
 // Vidéos YouTube vérifiées (identifiants) et anecdotes, dans l'ordre des cartes
 const YT = ["iZyd26KjIjM", "xBtmxupy0Mw", "aySwfcRaOZM", "6xwjP0veRwU", "R5V-F4rVx4E", "cs3vD8xRscA", "xgji8X8EktQ", "3n8XdKkrqgo", "90lhQM6ORWg", "Wy2yNJkOxj0", "Nnuq9PXbywA", "ihxX-s5mu0M", "6XDJ2O4P97I", "0Hs3fEFlrcQ", "qr0f6t2UbOo", "bQujhuIst5E", "TfQJZ76WR0U", "IUZEtVbJT5c", "x-OrXOOeA0I", "aDlEAAe28WQ", "czBSj6_6rkE", "YuBeBjqKSGQ", "lLjwkamp3lI", "SSypujlLlNI", "yAsDLGjMhFI", "QX9X3Fz94gA", "fb-TIZq3TVE", "2Jr0-3vrxGM", "YGRO05WcNDk", "OTcb262rqRA", "l7eHO_PEWLk", "J-qoaioG2UA", "Nzo3atXtm54", "bdYbhcxbnfw", "Va1W88E-rT0", "BLZl-hhbXDI", "fnGsHx7QD2o", "-XNlaeyzNAk", "Rj6Gk3YFdaQ", "zV1qLYukTH8", "pGdtkUiKaA8", "jlLoXvamfZw", "f0ECHSnzlME", "jo4sf2wT0wU", "5WojNaU4-kI", "pSzTPGlNa5U", "iyGTYbrw9h8", "cmNEvSFWftc", "tliIMZyRZww", "GXFSK0ogeg4", "rzeLynj1GYM", "N9pOq8u6-bA", "JTEFKFiXSx4", "e9BLw4W5KU8", "69-C1ti1Ngs", "U1IG5ZTn-SU", "rBrd_3VMC3c", "sooTnWOZz-U", "hH1j06bMHDQ", "fJ9rUzIMcZQ", "58EOZgfmq6w", "cASy_hkzoqg", "CpJCVdlXNCA", "85xsOq8wlMY", "oltptNDHocw", "loB0kmz_0MM", "9cLnh-fX9k8", "1pUu_SCYVJs", "VHoT4N43jK8", "hCGyDmclpS8", "s0sHwM241eE", "01AZo05f_qw", "OI-bQ0RkArA", "Imh7_XQRJxE", "3YdZYYZ11Wg", "Nwf5ABYqX9k", "Wp7iHdx4Bfo", "u3clX2CJqzs", "cH5ZGvuPxeE", "RYACIz_v_Ic", "syB9mxe8CHk", "IGjFJNXV5Dk", "mBM7t4Hpem4", "D-VhAU_YGxY", "7e4mfGH-HCE", "Cj8PGiXRv_E", "A_THdzBnHy0", "zqIRow78Ekc", "PsdMwmqvlsw", "1mH-qwWcyc4", "x9fNzkEY9Ko", "MFvdjfPIeDA", "XU_ccvjxq6o", "z85QVFf3-2M", "v9IqBb3CRSA", "rfoakeJeR1Q", "iOD2tvNuzig", "glJ24gJEsbg", "3zMi2ncdrF4", "71fZhMXlGT4", "LiGjvEq0QHA", "uyQsekYvhpk", "0mR-GCYapCs", "c35RHMO86Vk", "0--b3hpW8gg", "vtAu7xkwNjQ", "rkE8N8GafoM", "MoWFtsZHStc", "xZfIUz1S97U", "KCX9CRvI8EQ", "59Gozx4odSM", "kEQPNFhmFzQ", "zc3y82DXTZc", "aME0qvhZ37o", "z1jwODUZmLs", "PXQh9jTwwoA", "PuQRzIHWh-g", "DWkuM2IPbZQ", "_e2igZexpMs", "nZ6cbTL4JU8", "ylXk1LBvIqU", "n0ehZeWGXW0", "MMFj8uDubsE", "1LocIXZvHdg", "J9EZGHcu3E8", "-ncwiAC2ACg", "54hoKbTWon4", "n37bNmVggtU", "mcCK99wHrk0", "sOnqjkJTMaA", "MNYsmMDZfiA", "hTWKbfoikeg", "-MCM1pXN8XU", "nZXRV4MezEw", "FGBhQbmPwH8", "znfYwABeSZ0", "OaGwyCSw0bo", "rYEDA3JcQqw", "9bZkp7q19f0", "5NV6Rdv1a3I", "iPGgnzc34tY", "Hi7Rx3En7-k"];
@@ -585,14 +631,146 @@ const CARDS = [
  ["XX",2013,"Get Lucky","Daft Punk","o","Tube disco-funk avec Pharrell Williams et Nile Rodgers.",0,"Daft Punk Get Lucky"],
  ["XX",2018,"Djadja","Aya Nakamura","o","Tube afropop, très écouté dans le monde entier.",0,"Aya Nakamura Djadja"],
  ["XX",2019,"Balance ton quoi","Angèle","o","Chanson pop belge, engagée contre le sexisme.",0,"Angèle Balance ton quoi"]
-].map((a,i)=>({id:i,p:a[0],y:a[1],t:a[2],w:a[3],k:a[4],f:a[5],v:a[6],q:a[7],yt:YT[i],an:AN[i]}));
+].map((a,i)=>({id:i,p:a[0]==="XX"?(a[1]<1950?"MO":"CO"):a[0],y:a[1],t:a[2],w:a[3],k:a[4],f:a[5],v:a[6],q:a[7],yt:YT[i],an:AN[i]}));
 
+// Compositeurs : n nom, s nom court, b naissance, d mort (null = vivant), ab/ad date approximative,
+// p périodes (la 1re donne la couleur ; une 2e = compositeur charnière, les deux sont acceptées),
+// nat nationalité, f féminin, x présentation, o œuvres connues, w noms utilisés sur les cartes œuvres
+const COMPOSERS = [
+{id:"hildegarde",n:"Hildegarde de Bingen",s:"Hildegarde",b:1098,d:1179,f:1,p:["MA"],nat:"allemande",x:"Abbesse bénédictine, mystique et compositrice : plus de 70 chants liturgiques nous sont parvenus.",o:["O vis aeternitatis","Ordo Virtutum","Columba aspexit"],w:["Hildegarde de Bingen"]},
+{id:"leonin",n:"Léonin",s:"Léonin",b:1150,ab:1,d:1201,ad:1,p:["MA"],nat:"française",x:"Premier grand maître de l'école de Notre-Dame de Paris, associé au Magnus Liber Organi.",o:["Viderunt omnes (organum à 2 voix)","Magnus Liber Organi"]},
+{id:"perotin",n:"Pérotin",s:"Pérotin",b:1160,ab:1,d:1230,ad:1,p:["MA"],nat:"française",x:"Successeur de Léonin à Notre-Dame : il écrit des organa à 3 et 4 voix.",o:["Viderunt omnes","Sederunt principes","Beata viscera"],w:["Pérotin"]},
+{id:"alphonse",n:"Alphonse X le Sage",s:"Alphonse X",b:1221,d:1284,p:["MA"],nat:"castillane",x:"Roi de Castille et de León, il fait réunir plus de 400 chants à la Vierge : les Cantigas de Santa Maria.",o:["Cantigas de Santa Maria","Santa Maria, strela do dia"],w:["Alphonse X le Sage"]},
+{id:"adam",n:"Adam de la Halle",s:"Adam de la Halle",b:1245,ab:1,d:1287,ad:1,p:["MA"],nat:"française",x:"Trouvère d'Arras, auteur du Jeu de Robin et Marion, pièce de théâtre mêlée de chansons.",o:["Le Jeu de Robin et Marion","Rondeaux"],w:["Adam de la Halle"]},
+{id:"vitry",n:"Philippe de Vitry",s:"Vitry",b:1291,d:1361,p:["MA"],nat:"française",x:"Évêque, poète et théoricien : son nom est associé au traité Ars nova, qui renouvelle la notation des rythmes.",o:["Garrit gallus (motet)","Tribum que non abhorruit"],w:["Philippe de Vitry"]},
+{id:"machaut",n:"Guillaume de Machaut",s:"Machaut",b:1300,ab:1,d:1377,p:["MA"],nat:"française",x:"Poète et compositeur de l'Ars nova, auteur de la Messe de Notre-Dame.",o:["Messe de Notre-Dame","Ma fin est mon commencement","Douce dame jolie"],w:["Guillaume de Machaut"]},
+{id:"landini",n:"Francesco Landini",s:"Landini",b:1325,ab:1,d:1397,p:["MA"],nat:"italienne",x:"Organiste florentin aveugle depuis l'enfance, grand maître de la ballata du Trecento.",o:["Ecco la primavera","Non avrà ma' pietà"]},
+{id:"dunstable",n:"John Dunstable",s:"Dunstable",b:1390,ab:1,d:1453,p:["RE","MA"],nat:"anglaise",x:"Compositeur anglais dont les harmonies douces (la « contenance angloise ») influencent les musiciens du continent.",o:["Quam pulchra es","O rosa bella"]},
+{id:"dufay",n:"Guillaume Dufay",s:"Dufay",b:1397,ab:1,d:1474,p:["RE","MA"],nat:"franco-flamande",x:"Figure majeure du XVe siècle, il unit les styles français, italien et anglais.",o:["Nuper rosarum flores","Missa L'homme armé","Se la face ay pale"]},
+{id:"binchois",n:"Gilles Binchois",s:"Binchois",b:1400,ab:1,d:1460,p:["RE","MA"],nat:"franco-flamande",x:"Musicien de la cour de Bourgogne, maître de la chanson.",o:["De plus en plus","Filles à marier"]},
+{id:"ockeghem",n:"Johannes Ockeghem",s:"Ockeghem",b:1410,ab:1,d:1497,p:["RE","MA"],nat:"franco-flamande",x:"Maître de chapelle des rois de France, célèbre pour ses messes au contrepoint très savant.",o:["Missa prolationum","Requiem","Missa cuiusvis toni"]},
+{id:"josquin",n:"Josquin des Prés",s:"Josquin",b:1450,ab:1,d:1521,p:["RE"],nat:"franco-flamande",x:"Le compositeur le plus admiré de son temps, maître de la polyphonie vocale.",o:["Ave Maria… virgo serena","Missa Pange lingua","El Grillo"],w:["Josquin des Prez"]},
+{id:"janequin",n:"Clément Janequin",s:"Janequin",b:1485,ab:1,d:1558,p:["RE"],nat:"française",x:"Maître de la chanson française descriptive, qui imite batailles, oiseaux et cris de la rue.",o:["La Guerre (La Bataille de Marignan)","Le Chant des oiseaux","Les Cris de Paris"],w:["Clément Janequin"]},
+{id:"tallis",n:"Thomas Tallis",s:"Tallis",b:1505,ab:1,d:1585,p:["RE"],nat:"anglaise",x:"Musicien de la chapelle royale anglaise sous quatre souverains successifs.",o:["Spem in alium","If ye love me","Lamentations de Jérémie"],w:["Thomas Tallis"]},
+{id:"arbeau",n:"Thoinot Arbeau",s:"Arbeau",b:1520,d:1595,p:["RE"],nat:"française",x:"Chanoine de Langres, auteur de l'Orchésographie, manuel de danse avec ses airs.",o:["Belle qui tiens ma vie","Branles de l'Orchésographie"],w:["Thoinot Arbeau"]},
+{id:"palestrina",n:"Giovanni Pierluigi da Palestrina",s:"Palestrina",b:1525,ab:1,d:1594,p:["RE"],nat:"italienne",x:"Maître de la polyphonie sacrée à Rome, modèle de la musique d'église de la Contre-Réforme.",o:["Messe du pape Marcel","Sicut cervus","Stabat Mater"],w:["Palestrina"]},
+{id:"lassus",n:"Roland de Lassus",s:"Lassus",b:1532,ab:1,d:1594,p:["RE"],nat:"franco-flamande",x:"Compositeur très prolifique, à l'aise dans tous les genres et toutes les langues.",o:["Lagrime di San Pietro","Matona mia cara","Bonjour mon cœur"]},
+{id:"byrd",n:"William Byrd",s:"Byrd",b:1540,ab:1,d:1623,p:["RE"],nat:"anglaise",x:"Grand compositeur anglais, catholique au service de la reine Élisabeth Ire.",o:["Ave verum corpus","Messe à 4 voix","The Earl of Salisbury Pavan"]},
+{id:"victoria",n:"Tomás Luis de Victoria",s:"Victoria",b:1548,d:1611,p:["RE"],nat:"espagnole",x:"Prêtre et compositeur espagnol, auteur d'une musique sacrée intense.",o:["O magnum mysterium","Requiem (Officium defunctorum)"]},
+{id:"gabrieli",n:"Giovanni Gabrieli",s:"Gabrieli",b:1555,ab:1,d:1612,p:["RE","BA"],nat:"italienne",x:"Organiste de Saint-Marc de Venise, il fait dialoguer plusieurs chœurs et groupes d'instruments.",o:["Sonata pian' e forte","Canzoni per sonar"]},
+{id:"morley",n:"Thomas Morley",s:"Morley",b:1557,ab:1,d:1602,p:["RE"],nat:"anglaise",x:"Maître du madrigal anglais, également éditeur de musique.",o:["Now is the month of maying","It was a lover and his lass"]},
+{id:"dowland",n:"John Dowland",s:"Dowland",b:1563,d:1626,p:["RE"],nat:"anglaise",x:"Luthiste célèbre dans toute l'Europe, auteur de chansons mélancoliques pour voix et luth.",o:["Flow, my tears","Lachrimae","Come again"],w:["John Dowland"]},
+{id:"gesualdo",n:"Carlo Gesualdo",s:"Gesualdo",b:1566,d:1613,p:["RE"],nat:"italienne",x:"Prince de Venosa, auteur de madrigaux aux harmonies chromatiques très audacieuses.",o:["Moro, lasso","Tenebrae Responsoria"]},
+{id:"monteverdi",n:"Claudio Monteverdi",s:"Monteverdi",b:1567,d:1643,p:["BA","RE"],nat:"italienne",x:"Compositeur charnière entre Renaissance et baroque : L'Orfeo (1607) est l'un des premiers grands opéras.",o:["L'Orfeo","Vêpres de la Vierge","Lamento della ninfa"],w:["Claudio Monteverdi"]},
+{id:"praetorius",n:"Michael Praetorius",s:"Praetorius",b:1571,d:1621,p:["RE","BA"],nat:"allemande",x:"Compositeur et théoricien allemand, auteur du Syntagma musicum et de recueils de danses.",o:["Terpsichore (danses)","Es ist ein Ros entsprungen"]},
+{id:"lully",n:"Jean-Baptiste Lully",s:"Lully",b:1632,d:1687,p:["BA"],nat:"italienne puis française",x:"Surintendant de la musique de Louis XIV, créateur de la tragédie lyrique française.",o:["Le Bourgeois gentilhomme","Marche pour la cérémonie des Turcs","Armide"],w:["Lully et Molière"]},
+{id:"charpentier",n:"Marc-Antoine Charpentier",s:"Charpentier",b:1643,d:1704,p:["BA"],nat:"française",x:"Grand compositeur de musique sacrée sous Louis XIV.",o:["Te Deum","Messe de minuit pour Noël","Médée"],w:["Marc-Antoine Charpentier"]},
+{id:"corelli",n:"Arcangelo Corelli",s:"Corelli",b:1653,d:1713,p:["BA"],nat:"italienne",x:"Violoniste romain dont les sonates et concerti grossi servent de modèle à toute l'Europe.",o:["Concerto grosso op. 6 n° 8 « pour la nuit de Noël »","La Folia"],w:["Arcangelo Corelli"]},
+{id:"purcell",n:"Henry Purcell",s:"Purcell",b:1659,d:1695,p:["BA"],nat:"anglaise",x:"Le plus grand compositeur anglais de l'époque baroque, mort à 36 ans.",o:["Didon et Énée","King Arthur","Musique pour les funérailles de la reine Mary"],w:["Henry Purcell"]},
+{id:"ascarlatti",n:"Alessandro Scarlatti",s:"A. Scarlatti",b:1660,d:1725,p:["BA"],nat:"italienne",x:"Maître de l'opéra napolitain, père de Domenico Scarlatti.",o:["Stabat Mater","Il Pirro e Demetrio"]},
+{id:"couperin",n:"François Couperin",s:"Couperin",b:1668,d:1733,p:["BA"],nat:"française",x:"Organiste et claveciniste, surnommé « le Grand », auteur de quatre livres de pièces de clavecin.",o:["Les Barricades mystérieuses","Le Tic-Toc-Choc","Leçons de ténèbres"],w:["François Couperin"]},
+{id:"vivaldi",n:"Antonio Vivaldi",s:"Vivaldi",b:1678,d:1741,p:["BA"],nat:"italienne",x:"Violoniste vénitien surnommé « le Prêtre roux », auteur de centaines de concertos.",o:["Les Quatre Saisons","Gloria RV 589","Concerto pour mandoline RV 425"],w:["Antonio Vivaldi"]},
+{id:"telemann",n:"Georg Philipp Telemann",s:"Telemann",b:1681,d:1767,p:["BA"],nat:"allemande",x:"Un des compositeurs les plus prolifiques de l'histoire, très célèbre de son vivant.",o:["Musique de table (Tafelmusik)","Concerto pour alto en sol majeur"]},
+{id:"rameau",n:"Jean-Philippe Rameau",s:"Rameau",b:1683,d:1764,p:["BA"],nat:"française",x:"Théoricien de l'harmonie et grand compositeur d'opéras français.",o:["Les Indes galantes","Les Sauvages","La Poule"],w:["Jean-Philippe Rameau"]},
+{id:"bach",n:"Jean-Sébastien Bach",s:"Bach",b:1685,d:1750,p:["BA"],nat:"allemande",x:"Organiste et cantor à Leipzig, maître du contrepoint et de la fugue.",o:["Toccata et fugue en ré mineur","Suite pour violoncelle n° 1","Passion selon saint Matthieu"],w:["J.-S. Bach"]},
+{id:"haendel",n:"Georg Friedrich Haendel",s:"Haendel",b:1685,d:1759,p:["BA"],nat:"allemande puis britannique",x:"Né la même année que Bach, il fait carrière à Londres dans l'opéra et l'oratorio.",o:["Le Messie (Alléluia)","Water Music","Zadok the Priest"],w:["Georg Friedrich Haendel"]},
+{id:"dscarlatti",n:"Domenico Scarlatti",s:"D. Scarlatti",b:1685,d:1757,p:["BA"],nat:"italienne",x:"Claveciniste virtuose, auteur de plus de 500 sonates pour clavier.",o:["Sonate K. 141","Sonate K. 380"]},
+{id:"pergolese",n:"Giovanni Battista Pergolèse",s:"Pergolèse",b:1710,d:1736,p:["BA"],nat:"italienne",x:"Compositeur napolitain mort à 26 ans, auteur d'un Stabat Mater célèbre.",o:["Stabat Mater","La Serva padrona"],w:["Giovanni Battista Pergolèse"]},
+{id:"gluck",n:"Christoph Willibald Gluck",s:"Gluck",b:1714,d:1787,p:["CL"],nat:"allemande",x:"Réformateur de l'opéra, qui veut une musique simple au service du drame.",o:["Orphée et Eurydice","Danse des esprits bienheureux","Iphigénie en Tauride"],w:["Christoph Willibald Gluck"]},
+{id:"haydn",n:"Joseph Haydn",s:"Haydn",b:1732,d:1809,p:["CL"],nat:"autrichienne",x:"Maître de la symphonie et du quatuor à cordes, longtemps au service des princes Esterházy.",o:["Symphonie « La Surprise »","Quatuor « L'Empereur »","La Création"],w:["Joseph Haydn"]},
+{id:"boccherini",n:"Luigi Boccherini",s:"Boccherini",b:1743,d:1805,p:["CL"],nat:"italienne",x:"Violoncelliste virtuose installé à Madrid, grand compositeur de musique de chambre.",o:["Menuet (Quintette op. 11 n° 5)","Musique nocturne des rues de Madrid"],w:["Luigi Boccherini"]},
+{id:"salieri",n:"Antonio Salieri",s:"Salieri",b:1750,d:1825,p:["CL"],nat:"italienne",x:"Compositeur de la cour de Vienne et professeur réputé (Beethoven, Schubert et Liszt furent ses élèves).",o:["Les Danaïdes","Concerto pour piano en do majeur"]},
+{id:"clementi",n:"Muzio Clementi",s:"Clementi",b:1752,d:1832,p:["CL"],nat:"italienne",x:"Pianiste virtuose installé à Londres ; ses sonatines servent encore à apprendre le piano.",o:["Sonatine op. 36 n° 1","Gradus ad Parnassum"]},
+{id:"mozart",n:"Wolfgang Amadeus Mozart",s:"Mozart",b:1756,d:1791,p:["CL"],nat:"autrichienne",x:"Enfant prodige devenu un des plus grands compositeurs, dans tous les genres, mort à 35 ans.",o:["Une petite musique de nuit","La Flûte enchantée","Requiem"],w:["Wolfgang Amadeus Mozart","W. A. Mozart"]},
+{id:"cherubini",n:"Luigi Cherubini",s:"Cherubini",b:1760,d:1842,p:["CL"],nat:"italienne",x:"Installé à Paris, il dirige le Conservatoire et compose opéras et musique sacrée.",o:["Médée","Requiem en do mineur"]},
+{id:"rougetdelisle",n:"Claude Joseph Rouget de Lisle",s:"Rouget de Lisle",b:1760,d:1836,p:["CL"],nat:"française",x:"Officier du génie, il compose en 1792 le Chant de guerre pour l'armée du Rhin, devenu La Marseillaise.",o:["La Marseillaise"],w:["Rouget de Lisle"]},
+{id:"beethoven",n:"Ludwig van Beethoven",s:"Beethoven",b:1770,d:1827,p:["CL","RO"],nat:"allemande",x:"Compositeur charnière entre classicisme et romantisme, devenu sourd mais composant jusqu'au bout.",o:["5e Symphonie","9e Symphonie (Ode à la joie)","Lettre à Élise"],w:["Ludwig van Beethoven"]},
+{id:"hummel",n:"Johann Nepomuk Hummel",s:"Hummel",b:1778,d:1837,p:["CL","RO"],nat:"autrichienne",x:"Élève de Mozart et pianiste virtuose, à la charnière du classicisme et du romantisme.",o:["Concerto pour trompette","Concerto pour piano en la mineur"]},
+{id:"paganini",n:"Niccolò Paganini",s:"Paganini",b:1782,d:1840,p:["RO"],nat:"italienne",x:"Le plus célèbre violoniste virtuose de son temps.",o:["24 Caprices","Concerto pour violon n° 2 « La Campanella »"],w:["Niccolò Paganini"]},
+{id:"weber",n:"Carl Maria von Weber",s:"Weber",b:1786,d:1826,p:["RO","CL"],nat:"allemande",x:"Pionnier de l'opéra romantique allemand avec Le Freischütz.",o:["Le Freischütz","L'Invitation à la valse","Concertino pour clarinette"]},
+{id:"czerny",n:"Carl Czerny",s:"Czerny",b:1791,d:1857,p:["RO","CL"],nat:"autrichienne",x:"Élève de Beethoven et professeur de Liszt, auteur d'innombrables études pour piano.",o:["L'École de la vélocité","L'Art de délier les doigts"]},
+{id:"rossini",n:"Gioachino Rossini",s:"Rossini",b:1792,d:1868,p:["RO"],nat:"italienne",x:"Roi de l'opéra italien au début du XIXe siècle, puis retiré de la scène à 37 ans.",o:["Le Barbier de Séville","Guillaume Tell (ouverture)","La Pie voleuse"],w:["Gioachino Rossini"]},
+{id:"schubert",n:"Franz Schubert",s:"Schubert",b:1797,d:1828,p:["RO","CL"],nat:"autrichienne",x:"Maître du lied (plus de 600 mélodies), mort à 31 ans.",o:["Le Roi des aulnes","La Truite","Symphonie « Inachevée »"],w:["Franz Schubert"]},
+{id:"berlioz",n:"Hector Berlioz",s:"Berlioz",b:1803,d:1869,p:["RO"],nat:"française",x:"Grand inventeur de l'orchestre romantique et de la musique à programme.",o:["Symphonie fantastique","La Damnation de Faust","Grande Messe des morts"],w:["Hector Berlioz"]},
+{id:"mendelssohn",n:"Felix Mendelssohn",s:"Mendelssohn",b:1809,d:1847,p:["RO"],nat:"allemande",x:"Enfant prodige ; en 1829, il dirige la Passion selon saint Matthieu de Bach, tombée dans l'oubli.",o:["Le Songe d'une nuit d'été (Marche nuptiale)","Concerto pour violon en mi mineur","Symphonie « Italienne »"],w:["Felix Mendelssohn"]},
+{id:"chopin",n:"Frédéric Chopin",s:"Chopin",b:1810,d:1849,p:["RO"],nat:"polonaise",x:"Pianiste installé à Paris, il écrit presque exclusivement pour le piano.",o:["Nocturne op. 9 n° 2","Polonaise « Héroïque »","Valse « Minute »"],w:["Frédéric Chopin"]},
+{id:"schumann",n:"Robert Schumann",s:"Schumann",b:1810,d:1856,p:["RO"],nat:"allemande",x:"Compositeur et critique musical, marié à la pianiste Clara Wieck.",o:["Scènes d'enfants (Rêverie)","Carnaval","Concerto pour piano"],w:["Robert Schumann"]},
+{id:"liszt",n:"Franz Liszt",s:"Liszt",b:1811,d:1886,p:["RO"],nat:"hongroise",x:"Pianiste virtuose adulé, inventeur du poème symphonique.",o:["Rhapsodie hongroise n° 2","Rêve d'amour","La Campanella"],w:["Franz Liszt"]},
+{id:"wagner",n:"Richard Wagner",s:"Wagner",b:1813,d:1883,p:["RO"],nat:"allemande",x:"Il transforme l'opéra en « drame musical » construit sur des leitmotive.",o:["La Chevauchée des Walkyries","Tristan et Isolde","Lohengrin"],w:["Richard Wagner"]},
+{id:"verdi",n:"Giuseppe Verdi",s:"Verdi",b:1813,d:1901,p:["RO"],nat:"italienne",x:"Le grand maître de l'opéra italien du XIXe siècle, de Nabucco à Falstaff.",o:["La Traviata","Nabucco (Va, pensiero)","Rigoletto (La donna è mobile)"],w:["Giuseppe Verdi"]},
+{id:"offenbach",n:"Jacques Offenbach",s:"Offenbach",b:1819,d:1880,p:["RO"],nat:"allemande puis française",x:"Roi de l'opérette parisienne sous le Second Empire.",o:["Orphée aux Enfers (Galop infernal)","Les Contes d'Hoffmann (Barcarolle)","La Belle Hélène"],w:["Jacques Offenbach"]},
+{id:"bruckner",n:"Anton Bruckner",s:"Bruckner",b:1824,d:1896,p:["RO"],nat:"autrichienne",x:"Organiste, auteur de symphonies monumentales et de musique sacrée.",o:["Symphonie n° 7","Te Deum","Locus iste"]},
+{id:"jstrauss",n:"Johann Strauss fils",s:"J. Strauss fils",b:1825,d:1899,p:["RO"],nat:"autrichienne",x:"Surnommé « le roi de la valse » viennoise.",o:["Le Beau Danube bleu","La Chauve-Souris","Pizzicato Polka"],w:["Johann Strauss fils"]},
+{id:"brahms",n:"Johannes Brahms",s:"Brahms",b:1833,d:1897,p:["RO"],nat:"allemande",x:"Héritier de Beethoven, il allie formes classiques et expression romantique.",o:["Danse hongroise n° 5","Berceuse","Symphonie n° 1"],w:["Johannes Brahms"]},
+{id:"saintsaens",n:"Camille Saint-Saëns",s:"Saint-Saëns",b:1835,d:1921,p:["RO"],nat:"française",x:"Enfant prodige au piano ; il interdit la publication du Carnaval des animaux de son vivant.",o:["Le Carnaval des animaux","Danse macabre","Symphonie avec orgue"],w:["Camille Saint-Saëns"]},
+{id:"bizet",n:"Georges Bizet",s:"Bizet",b:1838,d:1875,p:["RO"],nat:"française",x:"Il meurt à 36 ans, peu après la création de Carmen.",o:["Carmen","L'Arlésienne","Jeux d'enfants"],w:["Georges Bizet"]},
+{id:"moussorgski",n:"Modeste Moussorgski",s:"Moussorgski",b:1839,d:1881,p:["RO"],nat:"russe",x:"Membre du « groupe des Cinq » qui veut une musique russe nationale.",o:["Tableaux d'une exposition","Une nuit sur le mont Chauve","Boris Godounov"],w:["Modeste Moussorgski"]},
+{id:"tchaikovski",n:"Piotr Ilitch Tchaïkovski",s:"Tchaïkovski",b:1840,d:1893,p:["RO"],nat:"russe",x:"Premier compositeur russe de renommée mondiale, auteur de ballets célèbres.",o:["Le Lac des cygnes","Casse-Noisette","Ouverture 1812"],w:["Piotr Ilitch Tchaïkovski"]},
+{id:"dvorak",n:"Antonín Dvořák",s:"Dvořák",b:1841,d:1904,p:["RO"],nat:"tchèque",x:"Il mêle musiques populaires de Bohême et grandes formes ; il a vécu trois ans aux États-Unis.",o:["Symphonie du Nouveau Monde","Danses slaves","Rusalka (Chant à la lune)"],w:["Antonín Dvořák"]},
+{id:"grieg",n:"Edvard Grieg",s:"Grieg",b:1843,d:1907,p:["RO"],nat:"norvégienne",x:"Le grand compositeur norvégien, inspiré par la musique populaire de son pays.",o:["Peer Gynt (Au matin, Dans l'antre du roi de la montagne)","Concerto pour piano"],w:["Edvard Grieg"]},
+{id:"rimski",n:"Nikolaï Rimski-Korsakov",s:"Rimski-Korsakov",b:1844,d:1908,p:["RO"],nat:"russe",x:"Officier de marine devenu compositeur, maître de l'orchestration.",o:["Shéhérazade","Le Vol du bourdon","Capriccio espagnol"],w:["Nikolaï Rimski-Korsakov"]},
+{id:"faure",n:"Gabriel Fauré",s:"Fauré",b:1845,d:1924,p:["RO","MO"],nat:"française",x:"Organiste puis directeur du Conservatoire de Paris, maître de la mélodie française.",o:["Pavane","Requiem","Après un rêve"],w:["Gabriel Fauré"]},
+{id:"elgar",n:"Edward Elgar",s:"Elgar",b:1857,d:1934,p:["RO","MO"],nat:"anglaise",x:"Le grand compositeur anglais de la fin de l'ère victorienne.",o:["Pomp and Circumstance n° 1","Variations Enigma (Nimrod)","Concerto pour violoncelle"],w:["Edward Elgar"]},
+{id:"puccini",n:"Giacomo Puccini",s:"Puccini",b:1858,d:1924,p:["RO","MO"],nat:"italienne",x:"Le grand maître de l'opéra italien après Verdi.",o:["La Bohème","Tosca","Turandot (Nessun dorma)"],w:["Giacomo Puccini"]},
+{id:"mahler",n:"Gustav Mahler",s:"Mahler",b:1860,d:1911,p:["RO","MO"],nat:"autrichienne",x:"Chef d'orchestre célèbre et auteur de symphonies immenses.",o:["Symphonie n° 5 (Adagietto)","Le Chant de la Terre","Symphonie n° 1 « Titan »"]},
+{id:"debussy",n:"Claude Debussy",s:"Debussy",b:1862,d:1918,p:["MO","RO"],nat:"française",x:"Il renouvelle l'harmonie et les timbres ; on rattache souvent sa musique à l'impressionnisme.",o:["Prélude à l'après-midi d'un faune","Clair de lune","La Mer"],w:["Claude Debussy"]},
+{id:"dukas",n:"Paul Dukas",s:"Dukas",b:1865,d:1935,p:["RO","MO"],nat:"française",x:"Compositeur très exigeant, professeur de composition au Conservatoire de Paris.",o:["L'Apprenti sorcier","Ariane et Barbe-Bleue","La Péri"],w:["Paul Dukas"]},
+{id:"satie",n:"Erik Satie",s:"Satie",b:1866,d:1925,p:["MO","RO"],nat:"française",x:"Compositeur original, aux pièces dépouillées et aux titres pleins d'humour.",o:["Gymnopédie n° 1","Gnossienne n° 1","Parade"],w:["Erik Satie"]},
+{id:"joplin",n:"Scott Joplin",s:"Joplin",b:1868,ab:1,d:1917,p:["MO"],nat:"américaine",x:"Surnommé « le roi du ragtime ».",o:["The Entertainer","Maple Leaf Rag","Treemonisha"],w:["Scott Joplin"]},
+{id:"schoenberg",n:"Arnold Schoenberg",s:"Schoenberg",b:1874,d:1951,p:["MO"],nat:"autrichienne puis américaine",x:"Il abandonne la tonalité puis invente la méthode dodécaphonique (12 sons).",o:["Pierrot lunaire","La Nuit transfigurée","Un survivant de Varsovie"],w:["Arnold Schoenberg"]},
+{id:"holst",n:"Gustav Holst",s:"Holst",b:1874,d:1934,p:["MO"],nat:"anglaise",x:"Compositeur et professeur de musique anglais.",o:["Les Planètes (Mars, Jupiter)","Suite de Saint-Paul"],w:["Gustav Holst"]},
+{id:"ravel",n:"Maurice Ravel",s:"Ravel",b:1875,d:1937,p:["MO"],nat:"française",x:"Maître de l'orchestration, perfectionniste du détail.",o:["Boléro","Pavane pour une infante défunte","Daphnis et Chloé"],w:["Maurice Ravel"]},
+{id:"bartok",n:"Béla Bartók",s:"Bartók",b:1881,d:1945,p:["MO"],nat:"hongroise",x:"Compositeur et ethnomusicologue : il a recueilli des milliers de chants populaires.",o:["Concerto pour orchestre","Danses populaires roumaines","Mikrokosmos"]},
+{id:"stravinsky",n:"Igor Stravinsky",s:"Stravinsky",b:1882,d:1971,p:["MO"],nat:"russe, puis française et américaine",x:"Révolutionnaire du rythme ; la création du Sacre du printemps (1913) fait scandale.",o:["Le Sacre du printemps","L'Oiseau de feu","Petrouchka"],w:["Igor Stravinsky"]},
+{id:"webern",n:"Anton Webern",s:"Webern",b:1883,d:1945,p:["MO"],nat:"autrichienne",x:"Élève de Schoenberg, auteur d'œuvres très brèves et concentrées.",o:["Six pièces pour orchestre op. 6","Variations op. 27"]},
+{id:"varese",n:"Edgard Varèse",s:"Varèse",b:1883,d:1965,p:["MO","CO"],nat:"française puis américaine",x:"Pionnier qui travaille le son comme une matière : percussions, sirènes, électronique.",o:["Ionisation","Amériques","Poème électronique"],w:["Edgard Varèse"]},
+{id:"berg",n:"Alban Berg",s:"Berg",b:1885,d:1935,p:["MO"],nat:"autrichienne",x:"Élève de Schoenberg, il unit les douze sons et un lyrisme intense.",o:["Wozzeck","Concerto pour violon « À la mémoire d'un ange »","Lulu"]},
+{id:"villalobos",n:"Heitor Villa-Lobos",s:"Villa-Lobos",b:1887,d:1959,p:["MO"],nat:"brésilienne",x:"Le grand compositeur brésilien, qui mêle musique savante et populaire.",o:["Bachianas Brasileiras n° 5","Chôros","Le Petit Train du Caipira"]},
+{id:"prokofiev",n:"Sergueï Prokofiev",s:"Prokofiev",b:1891,d:1953,p:["MO"],nat:"russe",x:"Pianiste et compositeur russe, auteur de ballets, symphonies et musiques de film.",o:["Pierre et le Loup","Roméo et Juliette (Danse des chevaliers)","Symphonie « Classique »"],w:["Sergueï Prokofiev"]},
+{id:"orff",n:"Carl Orff",s:"Orff",b:1895,d:1982,p:["MO"],nat:"allemande",x:"Compositeur et pédagogue, inventeur d'une méthode d'éducation musicale par le rythme et les percussions.",o:["Carmina Burana (O Fortuna)","Schulwerk"],w:["Carl Orff"]},
+{id:"gershwin",n:"George Gershwin",s:"Gershwin",b:1898,d:1937,p:["MO"],nat:"américaine",x:"Il fait se rencontrer jazz et musique classique ; mort à 38 ans.",o:["Rhapsody in Blue","Porgy and Bess (Summertime)","Un Américain à Paris"],w:["George Gershwin"]},
+{id:"poulenc",n:"Francis Poulenc",s:"Poulenc",b:1899,d:1963,p:["MO"],nat:"française",x:"Membre du « Groupe des Six », entre légèreté et ferveur religieuse.",o:["Dialogues des carmélites","Gloria","Concerto pour deux pianos"]},
+{id:"chostakovitch",n:"Dmitri Chostakovitch",s:"Chostakovitch",b:1906,d:1975,p:["MO","CO"],nat:"russe (soviétique)",x:"Grand symphoniste soviétique, qui compose sous la surveillance du régime stalinien.",o:["Valse n° 2 (Suite pour orchestre de variétés)","Symphonie n° 5","Symphonie n° 7 « Leningrad »"]},
+{id:"messiaen",n:"Olivier Messiaen",s:"Messiaen",b:1908,d:1992,p:["CO","MO"],nat:"française",x:"Organiste, ornithologue et compositeur ; il écrit son Quatuor pour la fin du Temps en captivité.",o:["Quatuor pour la fin du Temps","Turangalîla-Symphonie","Catalogue d'oiseaux"],w:["Olivier Messiaen"]},
+{id:"schaeffer",n:"Pierre Schaeffer",s:"Schaeffer",b:1910,d:1995,p:["CO","MO"],nat:"française",x:"Ingénieur de la radio, inventeur de la musique concrète, faite de sons enregistrés.",o:["Étude aux chemins de fer","Symphonie pour un homme seul (avec Pierre Henry)"],w:["Pierre Schaeffer"]},
+{id:"cage",n:"John Cage",s:"Cage",b:1912,d:1992,p:["CO"],nat:"américaine",x:"Il invente le piano préparé et fait entrer le hasard et le silence dans la musique.",o:["4′33″","Sonates et Interludes pour piano préparé","In a Landscape"],w:["John Cage"]},
+{id:"bernstein",n:"Leonard Bernstein",s:"Bernstein",b:1918,d:1990,p:["CO","MO"],nat:"américaine",x:"Chef d'orchestre, pédagogue et compositeur entre classique et comédie musicale.",o:["West Side Story","Candide (ouverture)","Chichester Psalms"],w:["Leonard Bernstein"]},
+{id:"ligeti",n:"György Ligeti",s:"Ligeti",b:1923,d:2006,p:["CO"],nat:"hongroise puis autrichienne",x:"Inventeur de la « micropolyphonie » ; sa musique figure dans 2001, l'Odyssée de l'espace.",o:["Atmosphères","Lux aeterna","Poème symphonique pour 100 métronomes"]},
+{id:"boulez",n:"Pierre Boulez",s:"Boulez",b:1925,d:2016,p:["CO"],nat:"française",x:"Compositeur, grand chef d'orchestre et fondateur de l'IRCAM.",o:["Le Marteau sans maître","Répons"]},
+{id:"morricone",n:"Ennio Morricone",s:"Morricone",b:1928,d:2020,p:["CO"],nat:"italienne",x:"Auteur de centaines de musiques de film, dont les westerns de Sergio Leone.",o:["Le Bon, la Brute et le Truand","Il était une fois dans l'Ouest","Mission (Gabriel's Oboe)"],w:["Ennio Morricone"]},
+{id:"stockhausen",n:"Karlheinz Stockhausen",s:"Stockhausen",b:1928,d:2007,p:["CO"],nat:"allemande",x:"Pionnier de la musique électronique et de la spatialisation du son.",o:["Gesang der Jünglinge","Stimmung","Helikopter-Streichquartett"]},
+{id:"takemitsu",n:"Tōru Takemitsu",s:"Takemitsu",b:1930,d:1996,p:["CO"],nat:"japonaise",x:"Il relie la tradition japonaise et l'avant-garde occidentale.",o:["November Steps","Rain Tree"]},
+{id:"williams",n:"John Williams",s:"J. Williams",b:1932,d:null,p:["CO"],nat:"américaine",x:"Le compositeur de musiques de film le plus célèbre, complice de Steven Spielberg et de George Lucas.",o:["Star Wars","Les Dents de la mer","E.T. l'extra-terrestre"],w:["John Williams"]},
+{id:"gorecki",n:"Henryk Górecki",s:"Górecki",b:1933,d:2010,p:["CO"],nat:"polonaise",x:"Sa Symphonie n° 3 « des chants plaintifs » a connu un immense succès dans les années 1990.",o:["Symphonie n° 3 « des chants plaintifs »","Totus tuus"]},
+{id:"schnittke",n:"Alfred Schnittke",s:"Schnittke",b:1934,d:1998,p:["CO"],nat:"russe (soviétique) puis allemande",x:"Il mêle les styles de toutes les époques dans une même œuvre (« polystylisme »).",o:["Concerto grosso n° 1","Suite dans le style ancien"]},
+{id:"part",n:"Arvo Pärt",s:"Pärt",b:1935,d:null,p:["CO"],nat:"estonienne",x:"Créateur du style « tintinnabuli », d'une grande simplicité.",o:["Spiegel im Spiegel","Für Alina","Fratres"],w:["Arvo Pärt"]},
+{id:"reich",n:"Steve Reich",s:"Reich",b:1936,d:null,p:["CO"],nat:"américaine",x:"Pionnier de la musique minimaliste, faite de motifs répétés qui se décalent.",o:["Clapping Music","Music for 18 Musicians","Different Trains"],w:["Steve Reich"]},
+{id:"glass",n:"Philip Glass",s:"Glass",b:1937,d:null,p:["CO"],nat:"américaine",x:"Compositeur minimaliste américain, auteur d'opéras et de musiques de film.",o:["Einstein on the Beach","Metamorphosis","The Hours"]},
+{id:"tavener",n:"John Tavener",s:"Tavener",b:1944,d:2013,p:["CO"],nat:"anglaise",x:"Compositeur de musique sacrée inspirée par l'orthodoxie.",o:["The Protecting Veil","Song for Athene","The Lamb"]},
+{id:"adams",n:"John Adams",s:"J. Adams",b:1947,d:null,p:["CO"],nat:"américaine",x:"Compositeur américain d'opéras sur l'histoire récente, héritier du minimalisme.",o:["Short Ride in a Fast Machine","Nixon in China","Shaker Loops"]},
+{id:"saariaho",n:"Kaija Saariaho",s:"Saariaho",b:1952,d:2023,f:1,p:["CO"],nat:"finlandaise",x:"Compositrice installée à Paris, qui mêle instruments et électronique.",o:["L'Amour de loin","Lichtbogen","Graal théâtre"]},
+{id:"zimmer",n:"Hans Zimmer",s:"Zimmer",b:1957,d:null,p:["CO"],nat:"allemande",x:"Compositeur de musiques de film qui mêle orchestre et électronique.",o:["Le Roi lion","Gladiator","Interstellar"],w:["Hans Zimmer"]}
+];
+
+const NOW = new Date().getFullYear();
+const COMP = {}; COMPOSERS.forEach(c=>COMP[c.id]=c);
+const natOf=c=>c.f?c.nat:c.nat.replace(/[a-zéèô-]+/g,w=>w.replace(/enne$/,"en").replace(/aise$/,"ais").replace(/oise$/,"ois").replace(/ande$/,"and").replace(/aine$/,"ain").replace(/ane$/,"an").replace(/ole$/,"ol"));
+const COMPCARDS = COMPOSERS.map((c,i)=>({id:1000+i,p:c.p[0],y:c.b,t:c.n,w:(c.f?"Compositrice ":"Compositeur ")+natOf(c),k:"c",f:c.x,v:c.ab?1:0,cid:c.id,
+  q:c.n+" "+c.o[0],lt:c.s+" : "+c.o[0]}));
+// lien carte œuvre -> compositeur
+CARDS.forEach(c=>{const m=COMPOSERS.find(x=>(x.w||[]).includes(c.w)); if(m) c.cid=m.id;});
+const ALL = CARDS.concat(COMPCARDS);
+const byId = id => ALL.find(x=>x.id===id);
+const fin = c => c.d==null ? NOW : c.d;
+const dates = c => (c.ab?"vers ":"")+c.b+" – "+(c.d==null?"":(c.ad?"vers ":"")+c.d);
+const ne = c => c.f?"née":"né";
 const ICON = {
  o:'<path d="M15 3v11.5a3.5 3.5 0 1 1-2-3.2V7l-5 1.2v8.3a3.5 3.5 0 1 1-2-3.2V6z" fill="currentColor"/>',
  i:'<path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 19h6v2H9z" fill="currentColor"/>',
- e:'<path d="M5 3h2v18H5zM8 4h11l-2.5 4L19 12H8z" fill="currentColor"/>'
+ e:'<path d="M5 3h2v18H5zM8 4h11l-2.5 4L19 12H8z" fill="currentColor"/>',
+ c:'<circle cx="12" cy="7" r="4.2" fill="currentColor"/><path d="M3.5 22c0-4.8 3.8-8.6 8.5-8.6s8.5 3.8 8.5 8.6z" fill="currentColor"/>'
 };
-const KIND = {o:"Œuvre",i:"Invention",e:"Événement"};
+const KIND = {o:"Œuvre",i:"Invention",e:"Événement",c:"Compositeur"};
 const ytWatch = id => "https://www.youtube.com/watch?v=" + id;
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
@@ -601,6 +779,12 @@ const store = { get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse
 // ---------- RÉGLAGES ----------
 const cfg = Object.assign({mode:"solo",teams:2,names:["Équipe Bach","Équipe Mozart","Équipe Chopin","Équipe Debussy","Équipe Piaf","Équipe Goldman"],periods:Object.keys(PERIODS),count:20,lives:5}, store.get("frise-cfg",{}));
 if(typeof cfg.lives!=="number") cfg.lives=5;
+if(!Array.isArray(cfg.periods)) cfg.periods=Object.keys(PERIODS);
+if(cfg.periods.includes("XX")) cfg.periods=cfg.periods.filter(x=>x!=="XX").concat("MO","CO"); // ancienne période « XXe – XXIe »
+cfg.periods=Object.keys(PERIODS).filter(k=>cfg.periods.includes(k));
+if(!["oeuvres","compositeurs","melange"].includes(cfg.content)) cfg.content="oeuvres";
+const deckPool = () => (cfg.content==="oeuvres"?CARDS:cfg.content==="compositeurs"?COMPCARDS:ALL).filter(c=>cfg.periods.includes(c.p));
+const compPool = () => COMPOSERS.filter(c=>cfg.periods.includes(c.p[0]));
 
 function renderSetup(){
   document.querySelectorAll("#modeOpts .opt").forEach(o=>o.classList.toggle("on",o.dataset.mode===cfg.mode));
@@ -611,8 +795,11 @@ function renderSetup(){
   $("teamNames").innerHTML = Array.from({length:cfg.teams},(_,i)=>`<input data-i="${i}" value="${esc(cfg.names[i]||"Équipe "+(i+1))}" class="w-full rounded-xl px-3 py-2 text-[16px] text-[#2a1015]" aria-label="Nom équipe ${i+1}">`).join("");
   $("periodOpts").innerHTML = Object.keys(PERIODS).map(k=>`<div class="opt ${cfg.periods.includes(k)?"on":""}" data-p="${k}"><span class="inline-block w-3 h-3 rounded-full mr-1 align-middle" style="background:${PERIODS[k].c}"></span>${PERIODS[k].n}</div>`).join("");
   document.querySelectorAll("#countOpts .opt").forEach(o=>o.classList.toggle("on",+o.dataset.c===cfg.count));
-  const n = CARDS.filter(c=>cfg.periods.includes(c.p)).length;
-  $("avail").textContent = n+" cartes disponibles avec ces périodes.";
+  document.querySelectorAll("#contentOpts .opt").forEach(o=>o.classList.toggle("on",o.dataset.ct===cfg.content));
+  const n = deckPool().length;
+  $("avail").textContent = n+" cartes disponibles avec ces réglages.";
+  const nc = compPool().length;
+  document.querySelectorAll("[data-go]").forEach(b=>{b.disabled=nc<4;b.style.opacity=nc<4?.4:1});
   $("startBtn").disabled = n<3; $("startBtn").style.opacity = n<3?.4:1;
   store.set("frise-cfg",cfg);
 }
@@ -621,16 +808,18 @@ $("teamCountOpts").addEventListener("click",e=>{const o=e.target.closest(".opt")
 $("teamNames").addEventListener("input",e=>{cfg.names[+e.target.dataset.i]=e.target.value;store.set("frise-cfg",cfg)});
 $("periodOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(!o)return;const p=o.dataset.p;cfg.periods=cfg.periods.includes(p)?cfg.periods.filter(x=>x!==p):cfg.periods.concat(p);renderSetup()});
 $("livesOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.lives=+o.dataset.l;renderSetup()}});
+$("contentOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.content=o.dataset.ct;renderSetup()}});
 $("countOpts").addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){cfg.count=+o.dataset.c;renderSetup()}});
 $("rulesBtn").addEventListener("click",()=>$("rules").classList.toggle("hidden"));
 
 // ---------- JEU ----------
 let G = null;
-function show(id){["setup","game","end"].forEach(s=>$(s).classList.toggle("hidden",s!==id));window.scrollTo(0,0)}
+const SCREENS=["setup","game","end","vies","quiz"];
+function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));window.scrollTo(0,0)}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function start(){
-  const pool = shuffle(CARDS.filter(c=>cfg.periods.includes(c.p)));
+  const pool = shuffle(deckPool());
   const deck = pool.slice(0,Math.min(cfg.count+1,pool.length));
   const players = cfg.mode==="solo" ? [{name:"Toi",score:0}] : Array.from({length:cfg.teams},(_,i)=>({name:(cfg.names[i]||"").trim()||"Équipe "+(i+1),score:0}));
   G = {deck, line:[Object.assign({},deck.shift(),{st:"start"})], players, turn:0, lives:cfg.lives, maxLives:cfg.lives, cur:null, waiting:false, streak:0, best:0, total:deck.length};
@@ -668,15 +857,21 @@ const ART = {
   <path d="M36 52v7M82 52v7" stroke="${c}" stroke-width="2.5"/>
   <path d="M116 8a12 12 0 1 0 10 18 10 10 0 1 1-10-18z" fill="#ffcf4a"/>
   <g fill="${c}" opacity=".5"><circle cx="104" cy="36" r="1.5"/><circle cx="128" cy="44" r="1.2"/><circle cx="12" cy="16" r="1.5"/><circle cx="20" cy="34" r="1.1"/></g>`,
- XX:c=>`<circle cx="62" cy="32" r="26" fill="#1b1b1f"/><g fill="none" stroke="#fff" stroke-opacity=".14"><circle cx="62" cy="32" r="21"/><circle cx="62" cy="32" r="17"/><circle cx="62" cy="32" r="13"/></g>
+ MO:c=>`<circle cx="62" cy="32" r="26" fill="#1b1b1f"/><g fill="none" stroke="#fff" stroke-opacity=".14"><circle cx="62" cy="32" r="21"/><circle cx="62" cy="32" r="17"/><circle cx="62" cy="32" r="13"/></g>
   <circle cx="62" cy="32" r="8" fill="${c}"/><circle cx="62" cy="32" r="1.6" fill="#fff"/>
   <path d="M96 6v22l-14 10" stroke="#9aa0a6" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="78" y="34" width="8" height="6" rx="1.5" fill="#9aa0a6"/>
   <path d="M108 22q6 8 0 16M116 16q10 14 0 28M124 10q14 20 0 40" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M14 18l6 10h-5l4 10" stroke="#ffcf4a" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`
+  <path d="M14 18l6 10h-5l4 10" stroke="#ffcf4a" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`,
+ CO:c=>`<rect x="34" y="14" width="72" height="34" rx="5" fill="${c}"/><g fill="#fff">${[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${38+i*7.6}" y="32" width="6" height="13" rx="1"/>`).join("")}</g>
+  <g fill="${c}">${[0,1,3,4,5,7].map(i=>`<rect x="${42.2+i*7.6}" y="32" width="3.6" height="8" rx=".8"/>`).join("")}</g>
+  <g fill="#ffcf4a">${[0,1,2,3,4].map(i=>`<circle cx="${44+i*8}" cy="22" r="2.2"/>`).join("")}</g>
+  <path d="M8 40q6-14 12 0t12 0M110 26q6-14 12 0t12 0" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M84 20h16M84 25h12" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>`
 };
 function cardHTML(c,reveal,big){
   const P=PERIODS[c.p];
-  const yr = reveal ? (c.v?'<span class="text-[11px] font-extrabold mr-1 opacity-90">vers</span>':"")+c.y : "? ? ? ?";
+  const pre = (c.k==="c"?(COMP[c.cid].f?"née ":"né "):"")+(c.v?"vers":"");
+  const yr = (pre.trim()?'<span class="text-[11px] font-extrabold mr-1 opacity-90">'+pre.trim()+'</span>':"")+(reveal ? c.y : "? ? ? ?");
   return `<div class="card ${big?"big deal":""} ${c.st==="bad"?"bad":""} ${c.st==="new"?"good":""}" data-id="${c.id}" style="--pc:${P.c}">
     <div class="art" style="background:linear-gradient(180deg,${P.c}26,${P.c}0d)">
       <svg viewBox="0 0 140 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${ART[c.p](P.c)}</svg>
@@ -722,28 +917,49 @@ function listenHTML(c){
   if(!c.yt && !c.q) return "";
   return `<a class="listen mt-3" target="_blank" rel="noopener" href="${c.yt?ytWatch(c.yt):"https://www.youtube.com/results?search_query="+encodeURIComponent(c.q)}">
       <svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="6" fill="#fff"/><path d="M13 6.5l9 5.5-9 5.5z" fill="#ff2d2d"/></svg>
-      <span>Écouter : ${esc(c.t)}</span></a>
+      <span>Écouter : ${esc(c.lt||c.t)}</span></a>
     <a class="inline-block text-sm underline opacity-70 mt-2" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.q)}">Pas la bonne vidéo ? Voir d'autres versions</a>`;
 }
 // signaler un bug (général) ou une erreur sur une carte ; les noms des équipes ne sont pas joints
 const errHTML = c => `<div><button class="text-sm underline opacity-70 mt-2 py-2" data-carte="${c.id}">Signaler une erreur sur cette carte</button></div>`;
+// ligne « qui / quand » d'une carte
+function whoHTML(c){
+  const P=PERIODS[c.p], col=`style="color:${P.c};filter:brightness(1.6)"`;
+  if(c.k==="c"){const m=COMP[c.cid];
+    return `${esc(c.w)} · <b ${col}>${ne(m)} ${m.ab?"vers ":"en "}${m.b}</b>${deathTxt(m)} · ${periodNames(m)}`;}
+  return `${esc(c.w)} · <b ${col}>${c.v?"vers ":""}${c.y}</b> · ${P.n} · ${KIND[c.k]}`;
+}
+const periodNames = m => m.p.map(k=>PERIODS[k].n).join(" / ");
+const deathTxt = m => m.d==null ? " · toujours en vie" : ` · ${m.f?"morte":"mort"} ${m.ad?"vers ":"en "}${m.d} (${m.ab||m.ad?"environ ":""}${m.d-m.b} ans)`;
+// bouton vers la fiche du compositeur
+function compBtn(c){
+  if(!c.cid) return "";
+  const m=COMP[c.cid], P=PERIODS[m.p[0]];
+  return c.k==="c"
+    ? `<button class="btn bg-white/10 w-full mt-3 text-left" data-comp="${m.id}">👤 Fiche complète : œuvres et contemporains</button>`
+    : `<button class="btn bg-white/10 w-full mt-3 text-left" data-comp="${m.id}">👤 ${esc(m.n)} <span class="font-semibold opacity-80">(${dates(m)}${m.d==null?"…":""})</span> · <span style="color:${P.c};filter:brightness(1.6)">${periodNames(m)}</span><br><span class="text-sm font-semibold opacity-75">Voir sa fiche de compositeur</span></button>`;
+}
 Signaler.regler({contexte:()=>{
-  const e=["setup","game","end"].find(x=>!$(x).classList.contains("hidden"));
-  return {ecran:{setup:"réglages",game:"jeu",end:"fin"}[e]+($("info").classList.contains("hidden")?"":" + fiche"),
-    contexte:G&&e!=="setup"?`Partie : ${cfg.mode}, ${G.players.length} joueur(s), ${G.line.length} cartes posées, ${G.deck.length} restantes, vies ${G.maxLives?G.lives+"/"+G.maxLives:"illimitées"}${G.cur?`, carte en main : ${G.cur.t}`:""}`:`Réglages : ${cfg.mode}, périodes ${cfg.periods.join(" ")}, ${cfg.count} cartes`};
+  const e=SCREENS.find(x=>!$(x).classList.contains("hidden"));
+  return {ecran:{setup:"réglages",game:"jeu",end:"fin",vies:"frise des vies",quiz:Q?(Q.mode==="periode"?"Quelle période ?":"Se sont-ils croisés ?"):"petit jeu"}[e]+($("info").classList.contains("hidden")?"":" + fiche"),
+    contexte:e==="quiz"&&Q?`Petit jeu : question ${Q.i+1}/${Q.n}, score ${Q.score}`:e==="vies"?`Frise des vies : périodes ${cfg.periods.join(" ")}`:G&&e!=="setup"?`Partie : ${cfg.mode}, ${G.players.length} joueur(s), ${G.line.length} cartes posées, ${G.deck.length} restantes, vies ${G.maxLives?G.lives+"/"+G.maxLives:"illimitées"}${G.cur?`, carte en main : ${G.cur.t}`:""}`:`Réglages : ${cfg.mode}, cartes ${cfg.content}, périodes ${cfg.periods.join(" ")}, ${cfg.count} cartes`};
 }});
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-bug]")) return Signaler.ouvrir();
-  const b=e.target.closest("[data-carte]"), c=b&&CARDS.find(x=>x.id===+b.dataset.carte);
-  if(c) Signaler.ouvrir({type:"contenu",contexte:`Carte ${c.id} : ${c.t}, ${c.w} (${c.y})`});
+  const b=e.target.closest("[data-carte]"), c=b&&byId(+b.dataset.carte);
+  if(c) return Signaler.ouvrir({type:"contenu",contexte:`Carte ${c.id} : ${c.t}, ${c.w} (${c.y})`});
+  const cb=e.target.closest("[data-comp]"); if(cb) return openComp(cb.dataset.comp);
+  const cm=e.target.closest("[data-carte-compo]"); if(cm) return Signaler.ouvrir({type:"contenu",contexte:`Compositeur : ${COMP[cm.dataset.carteCompo].n} (${dates(COMP[cm.dataset.carteCompo])})`});
+  const go=e.target.closest("[data-go]"); if(go&&!go.disabled) return go.dataset.go==="vies"?openVies():startQuiz(go.dataset.go);
+  if(e.target.closest("[data-home]")){hideInfo();Q=null;show("setup");renderSetup();}
 });
 function showInfo(id){
   const c = G && G.line.find(x=>x.id===id); if(!c) return;
   const P=PERIODS[c.p];
   $("infoTitle").textContent = c.t;
-  $("infoCard").innerHTML = cardHTML(Object.assign({},c,{st:""}),true,false);
-  $("infoBody").innerHTML = `<p class="mt-1 opacity-90">${esc(c.w)} · <b style="color:${P.c};filter:brightness(1.6)">${c.v?"vers ":""}${c.y}</b> · ${P.n} · ${KIND[c.k]}</p>
-    <p class="mt-3">${esc(c.f)}</p>${anecHTML(c)}${c.st==="bad"?'<p class="mt-2 text-sm text-rose-300">Cette carte avait été mal placée.</p>':""}${listenHTML(c)}${errHTML(c)}`;
+  $("infoCard").classList.remove("sm:hidden"); $("infoCard").innerHTML = cardHTML(Object.assign({},c,{st:""}),true,false);
+  $("infoBody").innerHTML = `<p class="mt-1 opacity-90">${whoHTML(c)}</p>
+    <p class="mt-3">${esc(c.f)}</p>${anecHTML(c)}${c.st==="bad"?'<p class="mt-2 text-sm text-rose-300">Cette carte avait été mal placée.</p>':""}${listenHTML(c)}${compBtn(c)}${errHTML(c)}`;
   $("info").classList.remove("hidden");
   $("infoClose").focus({preventScroll:true});
 }
@@ -751,6 +967,173 @@ function hideInfo(){ $("info").classList.add("hidden"); }
 $("infoClose").addEventListener("click",hideInfo);
 $("info").addEventListener("click",e=>{ if(e.target.id==="info") hideInfo(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") hideInfo(); });
+
+// ---------- FICHE COMPOSITEUR ----------
+const overlapYears = (a,b) => Math.min(fin(a),fin(b)) - Math.max(a.b,b.b);
+function openComp(id){
+  const m=COMP[id]; if(!m) return;
+  const P=PERIODS[m.p[0]];
+  const chips=m.p.map(k=>`<span class="chip mr-1" style="background:${PERIODS[k].c}">${PERIODS[k].n}</span>`).join("");
+  const works=m.o.map(o=>`<li class="py-1"><a class="underline" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m.n+" "+o)}">▶ ${esc(o)}</a></li>`).join("");
+  const cards=CARDS.filter(c=>c.cid===m.id).map(c=>`<li class="py-0.5">• ${esc(c.t)} <span class="opacity-70">(${c.v?"vers ":""}${c.y})</span></li>`).join("");
+  const cont=COMPOSERS.filter(x=>x.id!==m.id&&overlapYears(m,x)>=10).sort((a,b)=>overlapYears(m,b)-overlapYears(m,a)).slice(0,6)
+    .map(x=>`<button class="opt text-sm" data-comp="${x.id}">${esc(x.s)} <span class="opacity-70">${x.b}–${x.d==null?"":x.d}</span></button>`).join("");
+  $("infoTitle").textContent = m.n;
+  $("infoCard").innerHTML=""; $("infoCard").classList.add("sm:hidden");
+  $("infoBody").innerHTML = `<div class="mt-1">${chips}</div>
+    <p class="mt-2 opacity-90"><b style="color:${P.c};filter:brightness(1.6)">${dates(m)}${m.d==null?"…":""}</b> · ${m.f?"compositrice":"compositeur"} ${esc(natOf(m))}</p>
+    <p class="opacity-80 text-sm">${m.f?"Née":"Né"} ${m.ab?"vers ":"en "}${m.b}${deathTxt(m)}${m.ab||m.ad?" — dates approximatives":""}</p>
+    ${m.p.length>1?`<p class="mt-1 text-sm text-yellow-200">Compositeur charnière : on le rattache à deux périodes.</p>`:""}
+    <p class="mt-3">${esc(m.x)}</p>
+    <h3 class="font-extrabold mt-4 mb-1">À écouter</h3><ul>${works}</ul>
+    ${cards?`<h3 class="font-extrabold mt-4 mb-1">Ses cartes dans Musicline</h3><ul class="text-[15px]">${cards}</ul>`:""}
+    ${cont?`<h3 class="font-extrabold mt-4 mb-2">Ils ont vécu en même temps</h3><div class="flex flex-wrap gap-2">${cont}</div>`:""}
+    <div><button class="text-sm underline opacity-70 mt-3 py-2" data-carte-compo="${m.id}">Signaler une erreur sur ce compositeur</button></div>`;
+  $("info").classList.remove("hidden");
+  $("info").querySelector(".panel").scrollTop=0;
+  $("infoClose").focus({preventScroll:true});
+  if(!$("vies").classList.contains("hidden")) markVies(m.id);
+}
+
+// ---------- FRISE DES VIES ----------
+const V = {ppy:3.4, from:1080, sel:null, lane:30, top:46};
+function openVies(){ hideInfo(); show("vies"); drawVies(); }
+function drawVies(){
+  const list = compPool().slice().sort((a,b)=>a.b-b.b||fin(a)-fin(b));
+  $("viesPer").innerHTML = Object.keys(PERIODS).map(k=>`<div class="opt text-sm ${cfg.periods.includes(k)?"on":""}" data-vp="${k}"><span class="inline-block w-3 h-3 rounded-full mr-1 align-middle" style="background:${PERIODS[k].c}"></span>${PERIODS[k].n}</div>`).join("");
+  if(!list.length){ $("viesIn").innerHTML='<p class="p-6">Choisis au moins une période.</p>'; $("viesIn").style.width=""; $("viesIn").style.height=""; return; }
+  const from = Math.floor((list[0].b-15)/50)*50, to = NOW+10, X = y => (y-from)*V.ppy;
+  // rangement en couloirs : une barre (et son nom) ne chevauche pas la précédente
+  const ends=[];
+  list.forEach(m=>{
+    const w=Math.max((fin(m)-m.b)*V.ppy, m.s.length*7.6+14);
+    let l=ends.findIndex(e=>e<=X(m.b)-6); if(l<0){l=ends.length;ends.push(0)}
+    ends[l]=X(m.b)+w; m._l=l; m._w=w;
+  });
+  const W=X(to)+20, H=V.top+ends.length*V.lane+16;
+  let h="";
+  // bandes des périodes
+  const bounds={MA:[from,1400],RE:[1400,1600],BA:[1600,1750],CL:[1750,1820],RO:[1820,1900],MO:[1900,1950],CO:[1950,to]};
+  Object.keys(bounds).forEach(k=>{const [a,b]=bounds[k]; if(b<=from) return; const x=X(Math.max(a,from));
+    h+=`<div class="absolute" style="left:${x}px;top:0;width:${X(b)-x}px;height:${H}px;background:${PERIODS[k].c}14;border-left:1px solid ${PERIODS[k].c}55"></div>
+      <div class="absolute text-[11px] font-extrabold uppercase tracking-wide" style="left:${x+6}px;top:4px;color:${PERIODS[k].c};filter:brightness(1.5)">${PERIODS[k].n}</div>`;});
+  // graduations
+  for(let y=Math.ceil(from/50)*50;y<=to;y+=50) h+=`<div class="absolute" style="left:${X(y)}px;top:20px;height:${H-20}px;border-left:1px ${y%100?"dotted":"solid"} rgba(255,255,255,${y%100?.08:.16})"></div>${y%100?"":`<div class="absolute text-xs opacity-70 font-bold" style="left:${X(y)+4}px;top:22px">${y}</div>`}`;
+  h+=`<div id="viesBand" class="absolute hidden" style="top:20px;height:${H-20}px;background:rgba(255,207,74,.16);border-left:2px solid #ffcf4a;border-right:2px solid #ffcf4a;pointer-events:none"></div>`;
+  // barres
+  list.forEach(m=>{
+    const c=PERIODS[m.p[0]].c, live=m.d==null, w=(fin(m)-m.b)*V.ppy;
+    const bg = live?`linear-gradient(90deg,${c} 60%,${c}00)`:c;
+    h+=`<button class="absolute text-left" data-vc="${m.id}" style="left:${X(m.b)}px;top:${V.top+m._l*V.lane}px;width:${m._w}px;height:${V.lane-6}px;padding:0" aria-label="${esc(m.n)}, ${dates(m)}">
+      <span class="absolute left-0 top-0 bottom-0 rounded-md" style="width:${Math.max(w,6)}px;background:${bg};${m.ab?"border-left:3px dotted #fff;":""}${m.ad?"border-right:3px dotted #fff;":""}"></span>
+      <span class="relative block px-1.5 text-[12.5px] font-extrabold leading-[24px] whitespace-nowrap" style="text-shadow:0 1px 2px rgba(0,0,0,.6)">${esc(m.s)}</span></button>`;
+  });
+  $("viesIn").style.width=W+"px"; $("viesIn").style.height=H+"px"; $("viesIn").innerHTML=h;
+  V.from=from; if(V.sel) markVies(V.sel,true);
+}
+function markVies(id,noScroll){
+  const m=COMP[id], band=$("viesBand"); V.sel=id;
+  $("viesIn").querySelectorAll("[data-vc]").forEach(b=>{const x=COMP[b.dataset.vc]; b.style.opacity = !m||x.id===m.id||overlapYears(m,x)>0 ? 1 : .35;});
+  if(!m||!band) return;
+  band.style.left=(m.b-V.from)*V.ppy+"px"; band.style.width=(fin(m)-m.b)*V.ppy+"px"; band.classList.remove("hidden");
+  const b=$("viesIn").querySelector(`[data-vc="${id}"]`);
+  if(b&&!noScroll) b.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
+}
+$("viesIn").addEventListener("click",e=>{const b=e.target.closest("[data-vc]"); if(b){markVies(b.dataset.vc,true); openComp(b.dataset.vc);}});
+$("viesPer").addEventListener("click",e=>{const o=e.target.closest("[data-vp]"); if(!o)return; const k=o.dataset.vp;
+  cfg.periods=cfg.periods.includes(k)?cfg.periods.filter(x=>x!==k):Object.keys(PERIODS).filter(x=>cfg.periods.includes(x)||x===k);
+  store.set("frise-cfg",cfg); if(V.sel&&!compPool().some(c=>c.id===V.sel)) V.sel=null; drawVies();});
+
+// ---------- PETITS JEUX : « Quelle période ? » et « Se sont-ils croisés ? » ----------
+let Q=null;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function startQuiz(mode){
+  hideInfo();
+  const pool=compPool(); if(pool.length<4) return;
+  Q={mode, n:10, i:0, score:0, streak:0, best:0, items:[]};
+  if(mode==="periode") Q.items=shuffle(pool.slice()).slice(0,Q.n);
+  else { const used=new Set(); for(let k=0;k<Q.n;k++){const it=pairFor(pool,k%2===0,used); if(it) Q.items.push(it);} shuffle(Q.items); }
+  Q.n=Q.items.length;
+  $("qTitle").textContent = mode==="periode" ? "Quelle période ?" : "Se sont-ils croisés ?";
+  show("quiz"); askQ();
+}
+// une paire sans ambiguïté : nettement « oui » ou nettement « non » (marge plus grande si une date est approximative)
+function pairFor(pool,wantYes,used){
+  for(let t=0;t<400;t++){
+    const a=pick(pool), b=pick(pool); if(a===b) continue;
+    const key=[a.id,b.id].sort().join("|"); if(used.has(key)) continue;
+    const ov=overlapYears(a,b), marge=(a.ab||a.ad||b.ab||b.ad)?12:2;
+    if(Math.abs(ov)<marge || Math.abs(a.b-b.b)>130) continue;
+    if((ov>0)!==wantYes && t<300) continue;
+    used.add(key); return a.b<=b.b?[a,b]:[b,a];
+  }
+  return null;
+}
+function qScore(){
+  $("qScore").innerHTML=`<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold">${Math.min(Q.i+1,Q.n)} / ${Q.n}</div><div class="rounded-xl px-3 py-1 bg-yellow-300 text-[#4a0f1f] font-extrabold">${Q.score} pt</div>${Q.streak>1?`<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold">Série ×${Q.streak}</div>`:""}`;
+}
+function askQ(){
+  Q.done=false; qScore();
+  if(Q.mode==="periode"){
+    const m=Q.items[Q.i];
+    $("qBody").innerHTML=`<p class="opacity-75 text-sm">À quelle période rattache-t-on ${m.f?"cette compositrice":"ce compositeur"} ?</p>
+      <div class="title text-3xl md:text-4xl font-black mt-1">${esc(m.n)}</div><p class="opacity-80">${m.f?"Compositrice":"Compositeur"} ${esc(natOf(m))}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">${Object.keys(PERIODS).map(k=>`<button class="btn text-white text-left" data-ans="${k}" style="background:${PERIODS[k].c}">${PERIODS[k].n}<div class="text-xs font-semibold opacity-85">${SPAN[k]}</div></button>`).join("")}</div>
+      <div id="qFb"></div>`;
+  } else {
+    const [a,b]=Q.items[Q.i];
+    $("qBody").innerHTML=`<p class="opacity-75 text-sm">Ces deux compositeurs ont-ils été vivants en même temps ?</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">${[a,b].map(m=>`<div class="rounded-2xl p-4" style="background:${PERIODS[m.p[0]].c}33;border:2px solid ${PERIODS[m.p[0]].c}"><div class="title text-2xl font-black">${esc(m.n)}</div><div class="text-sm opacity-80">${m.f?"Compositrice":"Compositeur"} ${esc(natOf(m))}</div></div>`).join("")}</div>
+      <div class="grid grid-cols-2 gap-3 mt-4"><button class="btn bg-green-600 text-white text-lg" data-ans="oui">Oui, ils se sont croisés</button><button class="btn bg-rose-600 text-white text-lg" data-ans="non">Non, jamais</button></div>
+      <div id="qFb"></div>`;
+  }
+}
+function barsHTML(a,b){
+  const lo=Math.min(a.b,b.b)-5, hi=Math.max(fin(a),fin(b))+5, P=y=>((y-lo)/(hi-lo)*100).toFixed(2)+"%";
+  const row=m=>`<div class="relative h-8 mb-1"><div class="absolute top-0 bottom-0 rounded-md" style="left:${P(m.b)};width:calc(${P(fin(m))} - ${P(m.b)});background:${PERIODS[m.p[0]].c}"></div><div class="relative px-2 text-sm font-extrabold leading-8 whitespace-nowrap" style="margin-left:${P(m.b)};text-shadow:0 1px 2px rgba(0,0,0,.6)">${esc(m.s)} · ${m.b}–${m.d==null?"":m.d}</div></div>`;
+  const ov=overlapYears(a,b);
+  const band = ov>0 ? `<div class="absolute top-0 bottom-0" style="left:${P(Math.max(a.b,b.b))};width:calc(${P(Math.min(fin(a),fin(b)))} - ${P(Math.max(a.b,b.b))});background:rgba(255,207,74,.25);border-left:2px solid #ffcf4a;border-right:2px solid #ffcf4a"></div>` : "";
+  return `<div class="relative mt-3 p-2 rounded-xl" style="background:rgba(0,0,0,.25)">${band}${row(a)}${row(b)}<div class="flex justify-between text-xs opacity-60 mt-1"><span>${lo}</span><span>${hi}</span></div></div>`;
+}
+$("qBody").addEventListener("click",e=>{
+  const b=e.target.closest("[data-ans]"); if(!b||!Q||Q.done) return;
+  Q.done=true; let ok, msg;
+  if(Q.mode==="periode"){
+    const m=Q.items[Q.i]; ok=m.p.includes(b.dataset.ans);
+    $("qBody").querySelectorAll("[data-ans]").forEach(x=>{x.disabled=true; x.style.opacity=m.p.includes(x.dataset.ans)?1:.3; if(m.p.includes(x.dataset.ans)) x.style.outline="3px solid #ffcf4a";});
+    msg=`<p class="mt-1"><b>${esc(m.n)}</b> · ${dates(m)}${m.d==null?" (toujours en vie)":""} · <b>${periodNames(m)}</b></p>
+      ${m.p.length>1?`<p class="text-sm text-yellow-200 mt-1">Compositeur charnière : les deux périodes sont acceptées.</p>`:""}<p class="mt-2 opacity-90">${esc(m.x)}</p>`;
+  } else {
+    const [a,c]=Q.items[Q.i], ov=overlapYears(a,c); ok=(ov>0)===(b.dataset.ans==="oui");
+    $("qBody").querySelectorAll("[data-ans]").forEach(x=>{x.disabled=true; x.style.opacity=(x.dataset.ans==="oui")===(ov>0)?1:.3;});
+    const first=fin(a)<=fin(c)?a:c, other=first===a?c:a;
+    msg = ov>0 ? `<p class="mt-1">Oui : ils ont vécu en même temps pendant <b>${ov} ans</b>${a.ab||a.ad||c.ab||c.ad?" environ":""}, de ${Math.max(a.b,c.b)} à ${Math.min(fin(a),fin(c))===NOW?"aujourd'hui":Math.min(fin(a),fin(c))}.</p>`
+      : `<p class="mt-1">Non : <b>${-ov} ans</b>${a.ab||a.ad||c.ab||c.ad?" environ":""} séparent la mort de ${esc(first.s)} (${first.d}) et la naissance de ${esc(other.s)} (${other.b}).</p>`;
+    msg += barsHTML(a,c);
+  }
+  if(ok){Q.score++;Q.streak++;Q.best=Math.max(Q.best,Q.streak);} else Q.streak=0;
+  qScore();
+  const last=Q.i>=Q.n-1, ids=Q.mode==="periode"?[Q.items[Q.i]]:Q.items[Q.i];
+  $("qFb").innerHTML=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.25)"><div class="title text-2xl font-black ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo !":"Raté…"}</div>${msg}
+    <div class="flex flex-wrap gap-2 mt-3">${ids.map(m=>`<button class="opt text-sm" data-comp="${m.id}">👤 Fiche de ${esc(m.s)}</button>`).join("")}</div>
+    <button id="qNext" class="btn bg-yellow-300 text-[#4a0f1f] w-full mt-4">${last?"Voir le résultat":"Question suivante →"}</button></div>`;
+  $("qNext").focus({preventScroll:true});
+  $("qFb").scrollIntoView({behavior:"smooth",block:"nearest"});
+});
+$("qBody").addEventListener("click",e=>{
+  if(e.target.closest("#qNext")){ if(Q.i>=Q.n-1) endQuiz(); else {Q.i++; askQ(); window.scrollTo(0,0);} }
+  if(e.target.closest("#qAgain")) startQuiz(Q.mode);
+});
+function endQuiz(){
+  const key="frise-record-"+Q.mode, rec=store.get(key,0), best=Q.score>rec;
+  if(best) store.set(key,Q.score);
+  Q.i=Q.n; qScore();
+  $("qBody").innerHTML=`<div class="text-center"><div class="title text-4xl font-black">${Q.score===Q.n?"Parfait !":Q.score>=Q.n*.7?"Très bien !":"Terminé !"}</div>
+    <p class="mt-2 text-lg"><b class="text-4xl text-yellow-300">${Q.score}</b> bonne(s) réponse(s) sur ${Q.n}</p><p class="opacity-80">Meilleure série : ${Q.best}</p>
+    <p class="mt-1 ${best?"text-yellow-200 font-extrabold":"opacity-70"}">${best?"Nouveau record !":"Record : "+rec}</p>
+    <div class="flex flex-wrap justify-center gap-3 mt-5"><button id="qAgain" class="btn bg-yellow-300 text-[#4a0f1f]">Rejouer</button><button class="btn bg-white/10" data-home>Réglages</button><button class="btn bg-white/10" data-go="vies">📜 Frise des vies</button></div></div>`;
+}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("quiz").classList.contains("hidden")&&$("qNext")&&document.activeElement.tagName!=="INPUT"){e.preventDefault();$("qNext").click();}});
 
 function place(idx){
   if(!G.cur||G.waiting)return;
@@ -772,8 +1155,8 @@ function place(idx){
   const over = cfg.mode==="solo" && G.maxLives>0 && G.lives<=0;
   $("feedback").innerHTML = `
     <div class="text-2xl font-black title ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo, bien placé !":"Raté…"}</div>
-    <p class="mt-1"><b>${esc(c.t)}</b> — ${esc(c.w)} : <b style="color:${P.c};filter:brightness(1.6)">${c.v?"vers ":""}${c.y}</b> (${P.n}).</p>
-    <p class="mt-2 opacity-90">${esc(c.f)}</p>${anecHTML(c)}${yt}${errHTML(c)}
+    <p class="mt-1"><b>${esc(c.t)}</b></p><p class="opacity-90">${whoHTML(c)}</p>
+    <p class="mt-2 opacity-90">${esc(c.f)}</p>${anecHTML(c)}${yt}${compBtn(c)}${errHTML(c)}
     <div class="mt-4"><button id="nextBtn" class="btn bg-yellow-300 text-[#4a0f1f] w-full">${over?"Voir le résultat":(G.deck.length?"Carte suivante →":"Voir le résultat")}</button></div>`;
   $("feedback").classList.remove("hidden");
   $("nextBtn").focus({preventScroll:true});
@@ -845,7 +1228,7 @@ function endDrag(){
 }
 document.addEventListener("pointerup",endDrag);
 document.addEventListener("pointercancel",endDrag);
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT")$("nextBtn").click()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("game").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT")$("nextBtn").click()});
 
 renderSetup();
 }
