@@ -139,7 +139,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
 .card .body{flex:1;background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:8px 8px}
 .card .ribbon{margin:6px 8px 9px;border-radius:10px;background:var(--pc);color:#fff;text-align:center;padding:5px 0 4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
 .card .ribbon.hide{background:repeating-linear-gradient(45deg,#efe6e8 0 6px,#e4d8db 6px 12px);color:#a08890;box-shadow:none}
-.card .yr{font-family:"Playfair Display",Georgia,serif;font-weight:900;font-size:24px;line-height:1}
+.card .yr{font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:24px;line-height:1}
 .card .corner{position:absolute;font-size:13px;color:var(--pc);opacity:.55;line-height:1}
 .card .corner.tl{display:none}.card .corner.br{right:10px;bottom:46px}
 .card.bad{outline:4px solid #ff5470;outline-offset:2px}
@@ -676,7 +676,7 @@ const ART = {
 };
 function cardHTML(c,reveal,big){
   const P=PERIODS[c.p];
-  const yr = reveal ? (c.v?'<span class="text-[11px] font-sans font-extrabold mr-1 opacity-90">vers</span>':"")+c.y : "? ? ? ?";
+  const yr = reveal ? (c.v?'<span class="text-[11px] font-extrabold mr-1 opacity-90">vers</span>':"")+c.y : "? ? ? ?";
   return `<div class="card ${big?"big deal":""} ${c.st==="bad"?"bad":""} ${c.st==="new"?"good":""}" data-id="${c.id}" style="--pc:${P.c}">
     <div class="art" style="background:linear-gradient(180deg,${P.c}26,${P.c}0d)">
       <svg viewBox="0 0 140 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${ART[c.p](P.c)}</svg>
