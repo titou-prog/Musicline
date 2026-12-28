@@ -239,12 +239,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
     </div>
 
     <div class="panel p-5 mt-5">
-      <h2 class="font-extrabold mb-1">Autres jeux avec les compositeurs</h2>
+      <h2 class="font-extrabold mb-1">Autres jeux</h2>
       <p class="text-sm opacity-75 mb-3">Ils utilisent les périodes choisies ci-dessus.</p>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button class="btn bg-white/10 text-left" data-go="vies"><div class="text-lg">📜 Frise des vies</div><div class="text-sm font-semibold opacity-75">Qui a vécu en même temps que qui ?</div></button>
         <button class="btn bg-white/10 text-left" data-go="periode"><div class="text-lg">🎯 Quelle période ?</div><div class="text-sm font-semibold opacity-75">Range chaque compositeur dans sa période.</div></button>
         <button class="btn bg-white/10 text-left" data-go="croises"><div class="text-lg">🤝 Se sont-ils croisés ?</div><div class="text-sm font-semibold opacity-75">Ont-ils vécu à la même époque ?</div></button>
+        <button class="btn bg-white/10 text-left" data-go="questions"><div class="text-lg">📝 Quiz d'histoire</div><div class="text-sm font-semibold opacity-75" id="qCount">140 questions sur les compositeurs et les œuvres.</div></button>
       </div>
     </div>
   </div>
@@ -799,7 +800,9 @@ function renderSetup(){
   const n = deckPool().length;
   $("avail").textContent = n+" cartes disponibles avec ces réglages.";
   const nc = compPool().length;
-  document.querySelectorAll("[data-go]").forEach(b=>{b.disabled=nc<4;b.style.opacity=nc<4?.4:1});
+  const nq = qPool().length;
+  document.querySelectorAll("[data-go]").forEach(b=>{const off=b.dataset.go==="questions"?nq<4:nc<4; b.disabled=off; b.style.opacity=off?.4:1});
+  $("qCount").textContent=`${nq} question${nq>1?"s":""} sur les compositeurs et les œuvres des périodes choisies.`;
   $("startBtn").disabled = n<3; $("startBtn").style.opacity = n<3?.4:1;
   store.set("frise-cfg",cfg);
 }
@@ -941,8 +944,8 @@ function compBtn(c){
 }
 Signaler.regler({contexte:()=>{
   const e=SCREENS.find(x=>!$(x).classList.contains("hidden"));
-  return {ecran:{setup:"réglages",game:"jeu",end:"fin",vies:"frise des vies",quiz:Q?(Q.mode==="periode"?"Quelle période ?":"Se sont-ils croisés ?"):"petit jeu"}[e]+($("info").classList.contains("hidden")?"":" + fiche"),
-    contexte:e==="quiz"&&Q?`Petit jeu : question ${Q.i+1}/${Q.n}, score ${Q.score}`:e==="vies"?`Frise des vies : périodes ${cfg.periods.join(" ")}`:G&&e!=="setup"?`Partie : ${cfg.mode}, ${G.players.length} joueur(s), ${G.line.length} cartes posées, ${G.deck.length} restantes, vies ${G.maxLives?G.lives+"/"+G.maxLives:"illimitées"}${G.cur?`, carte en main : ${G.cur.t}`:""}`:`Réglages : ${cfg.mode}, cartes ${cfg.content}, périodes ${cfg.periods.join(" ")}, ${cfg.count} cartes`};
+  return {ecran:{setup:"réglages",game:"jeu",end:"fin",vies:"frise des vies",quiz:Q?QTITLE[Q.mode]:"petit jeu"}[e]+($("info").classList.contains("hidden")?"":" + fiche"),
+    contexte:e==="quiz"&&Q?`Petit jeu : question ${Q.i+1}/${Q.n}, score ${Q.score}${Q.mode==="questions"&&Q.items[Q.i]?`, question : ${Q.items[Q.i].q}`:""}`:e==="vies"?`Frise des vies : périodes ${cfg.periods.join(" ")}`:G&&e!=="setup"?`Partie : ${cfg.mode}, ${G.players.length} joueur(s), ${G.line.length} cartes posées, ${G.deck.length} restantes, vies ${G.maxLives?G.lives+"/"+G.maxLives:"illimitées"}${G.cur?`, carte en main : ${G.cur.t}`:""}`:`Réglages : ${cfg.mode}, cartes ${cfg.content}, périodes ${cfg.periods.join(" ")}, ${cfg.count} cartes`};
 }});
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-bug]")) return Signaler.ouvrir();
@@ -1045,16 +1048,168 @@ $("viesPer").addEventListener("click",e=>{const o=e.target.closest("[data-vp]");
   store.set("frise-cfg",cfg); if(V.sel&&!compPool().some(c=>c.id===V.sel)) V.sel=null; drawVies();});
 
 // ---------- PETITS JEUX : « Quelle période ? » et « Se sont-ils croisés ? » ----------
+// Questions reprises de l'ancien quiz « Histoire de la musique », vérifiées et corrigées.
+// p : période · q : question · o : réponses (la première est la bonne, l'ordre est mélangé à l'affichage) · e : explication
+const QUESTIONS = [
+// ---------- MOYEN ÂGE ----------
+{p:"MA",q:"À qui attribue-t-on le Magnus liber organi, recueil de l'école de Notre-Dame ?",o:["Léonin","Pérotin","Guillaume de Machaut","Hildegarde de Bingen"],e:"Un théoricien anglais du XIIIe siècle, dit « l'Anonyme IV », en attribue la première version à Léonin ; Pérotin l'aurait ensuite révisé."},
+{p:"MA",q:"Quelle abbesse allemande a composé environ 70 chants liturgiques ?",o:["Hildegarde de Bingen","Christine de Pizan","Aliénor d'Aquitaine","Marie de France"],e:"Sa Symphonia rassemble près de 77 chants. Elle est l'une des premières compositrices dont on connaisse le nom."},
+{p:"MA",q:"Qui a écrit les premiers organa à quatre voix connus, comme Viderunt omnes ?",o:["Pérotin","Léonin","Guillaume de Machaut","Guillaume Dufay"],e:"Pérotin, à Notre-Dame de Paris vers 1200, superpose jusqu'à quatre voix (quadruplum)."},
+{p:"MA",q:"La Messe de Nostre Dame est la plus ancienne messe polyphonique complète écrite par un seul compositeur. Lequel ?",o:["Guillaume de Machaut","Léonin","Pérotin","Josquin des Prés"],e:"Machaut l'écrit vers 1360, à Reims. Avant lui, les messes polyphoniques étaient des assemblages de pièces d'auteurs différents."},
+{p:"MA",q:"Quel compositeur florentin du XIVe siècle était aveugle depuis l'enfance ?",o:["Francesco Landini","John Dunstable","Gilles Binchois","Johannes Ockeghem"],e:"Devenu aveugle après la variole, on le surnommait « il Cieco degli organi », l'aveugle des orgues."},
+{p:"MA",q:"L'Ars nova désigne une époque de la musique :",o:["Du Moyen Âge tardif (XIVe siècle)","De la Renaissance","Du Baroque","De la période classique"],e:"Le nom vient d'un traité écrit vers 1320 ; il désigne la musique française du XIVe siècle, celle de Machaut."},
+{p:"MA",q:"Qui a écrit le Jeu de Robin et Marion, pièce chantée du XIIIe siècle ?",o:["Adam de la Halle","Léonin","Guillaume de Machaut","Pérotin"],e:"Ce trouvère d'Arras l'écrit vers 1280 pour la cour de Naples ; on le présente souvent comme un ancêtre de l'opéra-comique."},
+{p:"MA",q:"À quelle forme musicale l'école de Notre-Dame de Paris est-elle associée ?",o:["L'organum","La monodie","L'opéra","La symphonie"],e:"L'organum ajoute une ou plusieurs voix au chant grégorien."},
+{p:"MA",q:"Quelle forme polyphonique, apparue au XIIIe siècle, superpose plusieurs voix chantant chacune un texte différent ?",o:["Le motet","Le concerto","La sonate","La symphonie"],e:"Le motet peut mêler des textes latins et français chantés en même temps."},
+{p:"MA",q:"À quelle époque Pérotin était-il actif ?",o:["Vers 1200","Vers 1350","Vers 1450","Vers 1550"],e:"Ses organa sont datés de la fin du XIIe et du début du XIIIe siècle."},
+{p:"MA",q:"À qui attribue-t-on le traité Ars nova (vers 1320), qui a donné son nom à une époque ?",o:["Philippe de Vitry","Guillaume de Machaut","Léonin","Hildegarde de Bingen"],e:"Philippe de Vitry, compositeur et évêque de Meaux, y décrit une nouvelle manière de noter les rythmes."},
+{p:"MA",q:"Le Trecento italien correspond au :",o:["XIVe siècle","XIIe siècle","XIIIe siècle","XVe siècle"],e:"« Trecento » signifie « les années 1300 » : c'est le siècle de Landini."},
+{p:"MA",q:"La ballata était une forme chantée typique :",o:["De l'Italie","De la France","De l'Angleterre","De l'Allemagne"],e:"C'est la forme préférée de Landini, qui en a laissé plus de 140."},
+{p:"MA",q:"Quelle technique consiste à répartir une mélodie entre deux voix qui alternent notes et silences ?",o:["Le hoquet","La fugue","Le leitmotiv","Le bourdon"],e:"Le nom évoque le hoquet qui coupe la respiration. Machaut en a écrit un exemple célèbre, le Hoquetus David."},
+{p:"MA",q:"Le déchant est une forme de :",o:["Polyphonie","Monodie","Musique instrumentale","Danse"],e:"Dans le déchant, une voix ajoutée avance note contre note avec le chant grégorien."},
+{p:"MA",q:"En plus d'être compositrice, Hildegarde de Bingen était :",o:["Une religieuse mystique, qui décrivait ses visions","Une reine de France","Une trouvère itinérante","Une joueuse de luth à la cour"],e:"Abbesse bénédictine, elle a aussi écrit sur la médecine et les plantes."},
+// ---------- RENAISSANCE ----------
+{p:"RE",q:"De quelle nationalité était John Dunstable ?",o:["Anglaise","Française","Italienne","Allemande"],e:"Ses harmonies douces ont beaucoup influencé les compositeurs du continent."},
+{p:"RE",q:"On rattache souvent Guillaume Dufay à l'école :",o:["Bourguignonne","De Notre-Dame","Vénitienne","De Vienne"],e:"Il a travaillé à la cour des ducs de Bourgogne et à Cambrai, au XVe siècle."},
+{p:"RE",q:"Pourquoi la Missa prolationum d'Ockeghem est-elle célèbre ?",o:["Pour sa polyphonie très complexe : des canons à plusieurs vitesses","Pour sa grande simplicité","Pour ses longs silences","Pour l'utilisation d'un orgue"],e:"Chaque paire de voix chante la même mélodie, mais à des vitesses différentes."},
+{p:"RE",q:"Quel compositeur Martin Luther admirait-il au point de dire qu'il était « maître des notes » ?",o:["Josquin des Prés","Palestrina","Roland de Lassus","William Byrd"],e:"Josquin était le compositeur le plus admiré de son temps."},
+{p:"RE",q:"À quel mouvement religieux Palestrina est-il associé ?",o:["La Contre-Réforme catholique","La Réforme protestante","Le Grand Schisme","Les croisades"],e:"Sa musique claire, où l'on comprend les paroles, correspond à ce que demandait le concile de Trente."},
+{p:"RE",q:"Qui a composé la Missa Papae Marcelli ?",o:["Palestrina","Josquin des Prés","Roland de Lassus","Tomás Luis de Victoria"],e:"Selon une légende, cette messe aurait convaincu l'Église de ne pas interdire la polyphonie."},
+{p:"RE",q:"Quel compositeur de la Renaissance était un prêtre espagnol ?",o:["Tomás Luis de Victoria","Palestrina","Roland de Lassus","William Byrd"],e:"Il a écrit presque uniquement de la musique sacrée."},
+{p:"RE",q:"William Byrd est resté catholique :",o:["Dans l'Angleterre protestante d'Élisabeth Ire","En Espagne","En France","En Italie"],e:"La reine le protégeait malgré sa religion."},
+{p:"RE",q:"Pourquoi Carlo Gesualdo est-il resté célèbre en musique ?",o:["Pour son chromatisme très audacieux","Pour la simplicité de ses mélodies","Pour ses fugues","Pour ses opéras"],e:"Ses madrigaux enchaînent des accords qui surprennent encore aujourd'hui."},
+{p:"RE",q:"Le madrigal était une forme :",o:["Profane (non religieuse)","Sacrée","Uniquement instrumentale","Pour grand orchestre"],e:"On y chante l'amour et la nature sur des poèmes en langue italienne."},
+{p:"RE",q:"Dans quelle ville Giovanni Gabrieli travaillait-il ?",o:["Venise","Rome","Florence","Milan"],e:"À la basilique Saint-Marc, il plaçait des groupes de musiciens à plusieurs endroits pour créer des effets d'écho."},
+{p:"RE",q:"Combien d'œuvres Roland de Lassus a-t-il composées environ ?",o:["2000","500","1000","5000"],e:"Il est l'un des compositeurs les plus prolifiques de la Renaissance."},
+{p:"RE",q:"Quel compositeur anglais était un grand joueur de luth ?",o:["John Dowland","Palestrina","Josquin des Prés","Giovanni Gabrieli"],e:"Ses chansons pour voix et luth, comme Flow my tears, sont très mélancoliques."},
+{p:"RE",q:"Claudio Monteverdi est une figure de transition entre la Renaissance et :",o:["Le Baroque","La période classique","Le Romantisme","Le Moyen Âge"],e:"Il a écrit des madrigaux à l'ancienne, puis l'un des tout premiers opéras."},
+{p:"RE",q:"Josquin des Prés, Ockeghem et Lassus appartiennent à l'école :",o:["Franco-flamande","Vénitienne","De Notre-Dame","De Vienne"],e:"Venus du nord de la France et des Flandres actuelles, ces musiciens ont travaillé dans toute l'Europe."},
+{p:"RE",q:"Thomas Morley a surtout composé des :",o:["Madrigaux","Opéras","Symphonies","Concertos"],e:"Il a fait connaître le madrigal en Angleterre."},
+{p:"RE",q:"La « contenance angloise » désigne un style venu :",o:["D'Angleterre","D'Italie","De France","D'Allemagne"],e:"Ce son doux, plein de tierces et de sixtes, a été remarqué chez Dunstable."},
+{p:"RE",q:"Quel grand traité de musique Michael Praetorius a-t-il écrit ?",o:["Syntagma musicum","Ars nova","Gradus ad Parnassum","Traité de l'harmonie"],e:"Il y décrit et dessine les instruments de son époque."},
+{p:"RE",q:"Qui a composé la chanson Flow my tears ?",o:["John Dowland","William Byrd","Thomas Morley","Orlando Gibbons"],e:"C'était l'une des chansons les plus connues de l'Angleterre vers 1600."},
+{p:"RE",q:"Moro, lasso, al mio duolo est un madrigal de :",o:["Carlo Gesualdo","Claudio Monteverdi","Luca Marenzio","Palestrina"],e:"Il est célèbre pour ses enchaînements d'accords très inattendus."},
+{p:"RE",q:"Vers quand commence la Renaissance en musique ?",o:["Vers 1400","Vers 1300","Vers 1500","Vers 1600"],e:"Selon les historiens, on la fait commencer vers 1400 ou 1450. Musicline retient 1400."},
+// ---------- BAROQUE ----------
+{p:"BA",q:"En quelle année l'Orfeo de Monteverdi a-t-il été créé ?",o:["1607","1507","1707","1807"],e:"Créé à Mantoue, c'est l'un des premiers opéras, et le plus ancien encore souvent joué."},
+{p:"BA",q:"Qui a composé Les Quatre Saisons ?",o:["Antonio Vivaldi","Jean-Sébastien Bach","Georg Friedrich Haendel","Arcangelo Corelli"],e:"Quatre concertos pour violon publiés en 1725, chacun accompagné d'un poème."},
+{p:"BA",q:"Combien de concertos Vivaldi a-t-il composés environ ?",o:["500","100","300","700"],e:"Dont plus de 200 pour le violon, son instrument."},
+{p:"BA",q:"Qui a composé l'oratorio Le Messie ?",o:["Georg Friedrich Haendel","Jean-Sébastien Bach","Antonio Vivaldi","Henry Purcell"],e:"Créé à Dublin en 1742, il contient le célèbre « Hallelujah »."},
+{p:"BA",q:"Bach et Haendel sont nés la même année. Laquelle ?",o:["1685","1675","1695","1705"],e:"Ils sont nés à quelques semaines d'écart, en Allemagne, mais ne se sont jamais rencontrés."},
+{p:"BA",q:"De quoi Lully est-il mort en 1687 ?",o:["D'une gangrène, après s'être frappé le pied avec son bâton de direction","D'une chute de cheval","D'une épidémie de peste","Des suites d'un duel"],e:"À l'époque, on battait la mesure en frappant le sol avec une grande canne."},
+{p:"BA",q:"Qui a composé l'opéra Dido and Aeneas ?",o:["Henry Purcell","Jean-Baptiste Lully","Georg Friedrich Haendel","Jean-Philippe Rameau"],e:"Le lamento de Didon, « When I am laid in earth », est l'un des airs les plus célèbres de l'époque."},
+{p:"BA",q:"Combien de suites Bach a-t-il écrites pour violoncelle seul ?",o:["6","3","4","8"],e:"Elles ont été longtemps oubliées, avant que Pablo Casals ne les fasse redécouvrir au XXe siècle."},
+{p:"BA",q:"Pour quel instrument la Toccata et fugue en ré mineur BWV 565 est-elle écrite ?",o:["L'orgue","Le clavecin","Le piano","Le violon"],e:"Elle est attribuée à Bach, même si certains musicologues en doutent."},
+{p:"BA",q:"Qui a composé L'Art de la fugue ?",o:["Jean-Sébastien Bach","Georg Friedrich Haendel","Antonio Vivaldi","Domenico Scarlatti"],e:"Il est resté inachevé à sa mort en 1750."},
+{p:"BA",q:"Domenico Scarlatti a surtout composé des :",o:["Sonates pour clavier","Opéras","Symphonies","Concertos pour violon"],e:"Il en a écrit plus de 550, pour le clavecin."},
+{p:"BA",q:"En plus d'être compositeur, Jean-Philippe Rameau était :",o:["Un théoricien de la musique","Un célèbre violoniste","Un chanteur d'opéra","Un auteur de livrets"],e:"Son Traité de l'harmonie (1722) a beaucoup influencé l'enseignement de la musique."},
+{p:"BA",q:"Georg Philipp Telemann est souvent présenté comme :",o:["Le compositeur le plus prolifique de l'histoire","L'inventeur du piano","Le professeur de Mozart","Le créateur de l'opéra"],e:"On lui attribue plus de 3000 œuvres, peut-être bien davantage."},
+{p:"BA",q:"Dans un concerto grosso, quels groupes se répondent ?",o:["Un petit groupe de solistes (concertino) et tout l'orchestre (ripieno)","Un piano et un orchestre","Un chœur et un orgue","Deux orchestres identiques"],e:"Corelli et Haendel ont écrit des concertos grossos célèbres."},
+{p:"BA",q:"Arcangelo Corelli était un virtuose :",o:["Du violon","Du clavecin","De la flûte","Du violoncelle"],e:"Ses sonates et concertos ont servi de modèle à toute l'Europe."},
+{p:"BA",q:"La basse continue, qui accompagne en permanence la musique, caractérise :",o:["Le Baroque","La Renaissance","La période classique","Le Romantisme"],e:"On l'appelle aussi « continuo » : un clavecin ou un orgue avec un instrument grave."},
+{p:"BA",q:"Pour quelle occasion Haendel a-t-il composé Water Music ?",o:["Une promenade du roi en bateau sur la Tamise","Un mariage royal","Un couronnement","Des funérailles"],e:"En 1717, les musiciens jouaient sur une barque qui suivait celle du roi George Ier."},
+{p:"BA",q:"François Couperin a été organiste :",o:["De la Chapelle royale, au service de Louis XIV","De Notre-Dame de Paris","De la basilique Saint-Marc de Venise","De l'abbaye de Westminster"],e:"Il a aussi tenu l'orgue de l'église Saint-Gervais, à Paris, comme d'autres membres de sa famille."},
+{p:"BA",q:"La fugue est une forme :",o:["Polyphonique","Homophonique","Monodique","Improvisée au hasard"],e:"Le même thème passe d'une voix à l'autre, comme dans un canon plus libre."},
+{p:"BA",q:"Qui a composé la Passion selon saint Matthieu ?",o:["Jean-Sébastien Bach","Georg Friedrich Haendel","Antonio Vivaldi","Georg Philipp Telemann"],e:"Elle a été créée à Leipzig en 1727, puis redonnée par Mendelssohn en 1829."},
+{p:"BA",q:"L'opera seria était typique de :",o:["L'Italie","La France","L'Allemagne","L'Angleterre"],e:"C'est l'opéra italien « sérieux », aux airs très virtuoses."},
+// ---------- CLASSIQUE ----------
+{p:"CL",q:"Combien de symphonies Haydn a-t-il composées ?",o:["104","50","75","150"],e:"C'est le chiffre traditionnel ; quelques autres s'y ajoutent selon les catalogues."},
+{p:"CL",q:"À quel âge Mozart est-il mort ?",o:["35 ans","25 ans","45 ans","55 ans"],e:"Né en 1756, il meurt à Vienne en 1791."},
+{p:"CL",q:"Au cours de sa vie, Beethoven est progressivement devenu :",o:["Sourd","Aveugle","Muet","Paralysé"],e:"Il a composé sa 9e symphonie alors qu'il était presque totalement sourd."},
+{p:"CL",q:"À quelle époque la forme sonate s'est-elle surtout développée ?",o:["La période classique","Le Baroque","Le Romantisme","Le XXe siècle"],e:"Haydn, Mozart et Beethoven l'utilisent dans leurs sonates, symphonies et quatuors."},
+{p:"CL",q:"Un quatuor à cordes est formé de :",o:["2 violons, 1 alto et 1 violoncelle","4 violons","2 violons et 2 altos","3 violons et 1 alto"],e:"Haydn est souvent appelé « le père du quatuor à cordes »."},
+{p:"CL",q:"Quel surnom donne-t-on souvent à Haydn ?",o:["Le père de la symphonie","Le père de l'opéra","Le roi de la valse","Le prince des musiciens"],e:"Il n'a pas inventé la symphonie, mais il lui a donné sa forme classique."},
+{p:"CL",q:"Dans quel état Mozart a-t-il laissé son Requiem ?",o:["Inachevé","Perdu","Détruit","Terminé"],e:"Son élève Süssmayr l'a complété après sa mort."},
+{p:"CL",q:"Combien de symphonies Beethoven a-t-il composées ?",o:["9","5","12","20"],e:"La 9e, avec son « Hymne à la joie », est l'hymne de l'Union européenne."},
+{p:"CL",q:"La Petite musique de nuit de Mozart est :",o:["Une sérénade","Une symphonie","Un opéra","Une sonate pour piano"],e:"En allemand : Eine kleine Nachtmusik (1787)."},
+{p:"CL",q:"Christoph Willibald Gluck a réformé :",o:["L'opéra","Le concerto","La symphonie","Le quatuor"],e:"Il voulait une musique simple, au service de l'histoire, sans virtuosité inutile."},
+{p:"CL",q:"De quoi Antonio Salieri a-t-il été accusé, à tort ?",o:["D'avoir empoisonné Mozart","D'avoir plagié Mozart","D'avoir ruiné Mozart","D'avoir volé le Requiem"],e:"Cette rumeur, sans fondement, a été popularisée par le film Amadeus (1984)."},
+{p:"CL",q:"Luigi Cherubini a dirigé :",o:["Le Conservatoire de Paris","L'Opéra de Vienne","La Scala de Milan","L'Opéra de Londres"],e:"Il en a été le directeur de 1822 à 1842."},
+{p:"CL",q:"Haydn (1796) et Hummel (1803) ont chacun écrit un célèbre concerto pour un instrument nouveau à l'époque :",o:["La trompette à clés","Le piano électrique","Le saxophone","Le tuba"],e:"Tous deux ont été écrits pour le trompettiste viennois Anton Weidinger."},
+{p:"CL",q:"Les sonatines de Muzio Clementi sont surtout connues comme des œuvres :",o:["Pédagogiques, pour apprendre le piano","Injouables tant elles sont difficiles","Perdues","Inachevées"],e:"Des générations d'élèves pianistes les ont travaillées."},
+{p:"CL",q:"Combien d'œuvres Mozart a-t-il laissées environ ?",o:["Plus de 600","Environ 100","Environ 300","Plus de 2000"],e:"Le catalogue Köchel s'arrête au numéro 626, le Requiem."},
+{p:"CL",q:"Quel surnom porte la Symphonie n° 94 de Haydn ?",o:["La Surprise","Londres","Militaire","L'Horloge"],e:"Un coup de timbales très fort réveille brusquement l'auditeur dans le mouvement lent."},
+{p:"CL",q:"Carl Czerny, célèbre pour ses études de piano, a été l'élève de :",o:["Beethoven","Haydn","Mozart","Clementi"],e:"Il est ensuite devenu le professeur de Liszt."},
+{p:"CL",q:"Luigi Boccherini était un virtuose :",o:["Du violoncelle","Du violon","Du piano","De la flûte"],e:"Il a passé une grande partie de sa vie en Espagne."},
+{p:"CL",q:"Qui a composé l'oratorio La Création ?",o:["Joseph Haydn","Georg Friedrich Haendel","Jean-Sébastien Bach","Wolfgang Amadeus Mozart"],e:"Créé à Vienne en 1798, il raconte la création du monde."},
+// ---------- ROMANTIQUE ----------
+{p:"RO",q:"Der Freischütz de Weber (1821) est considéré comme :",o:["Le premier grand opéra romantique allemand","Le premier opéra italien","Le premier opéra français","Le premier opéra anglais"],e:"Il se passe dans une forêt hantée et mêle légendes et vie populaire."},
+{p:"RO",q:"Combien de lieder Schubert a-t-il composés ?",o:["Plus de 600","Environ 300","Plus de 900","Plus de 1200"],e:"Le lied est une mélodie pour voix et piano sur un poème en allemand."},
+{p:"RO",q:"Dans quel pays Chopin est-il né ?",o:["En Pologne","En France","En Russie","En Autriche"],e:"Né près de Varsovie d'un père français, il s'installe à Paris à 21 ans."},
+{p:"RO",q:"Comment appelle-t-on le motif musical associé à un personnage ou à une idée, au cœur des opéras de Wagner ?",o:["Le leitmotiv","La fugue","Le refrain","La cadence"],e:"Wagner n'a pas inventé le mot, mais il a fait du procédé la base de ses opéras."},
+{p:"RO",q:"Où Robert Schumann a-t-il fini sa vie ?",o:["Dans un asile psychiatrique","En exil en Amérique","Dans un monastère","En prison"],e:"Après une tentative de suicide, il est interné à Endenich, près de Bonn, où il meurt en 1856."},
+{p:"RO",q:"Mendelssohn a fait redécouvrir au public la musique de :",o:["Bach","Vivaldi","Palestrina","Monteverdi"],e:"En 1829, il dirige la Passion selon saint Matthieu, presque oubliée depuis la mort de Bach."},
+{p:"RO",q:"Johannes Brahms était considéré comme l'héritier de :",o:["Beethoven","Mozart","Bach","Haydn"],e:"Sa 1re symphonie a même été surnommée « la 10e de Beethoven »."},
+{p:"RO",q:"Franz Liszt était un virtuose :",o:["Du piano","Du violon","Du violoncelle","De l'orgue"],e:"Ses concerts provoquaient une véritable folie chez le public."},
+{p:"RO",q:"Qui a composé La Chevauchée des Walkyries ?",o:["Richard Wagner","Giuseppe Verdi","Hector Berlioz","Gustav Mahler"],e:"Elle ouvre le 3e acte de l'opéra La Walkyrie (1870)."},
+{p:"RO",q:"Qui a composé le ballet Le Lac des cygnes ?",o:["Piotr Ilitch Tchaïkovski","Frédéric Chopin","Antonín Dvořák","Johannes Brahms"],e:"Créé en 1877 à Moscou, il a d'abord été un échec."},
+{p:"RO",q:"Lequel de ces titres est de Camille Saint-Saëns ?",o:["Le Carnaval des animaux","Le Boléro","Casse-Noisette","Peer Gynt"],e:"Il a interdit qu'on le publie de son vivant, sauf « Le Cygne »."},
+{p:"RO",q:"La Symphonie fantastique de Berlioz (1830), qui raconte une histoire, est un exemple célèbre de :",o:["Musique à programme","Musique sérielle","Musique concrète","Musique minimaliste"],e:"Berlioz n'a pas inventé la musique à programme, mais il l'a portée très loin."},
+{p:"RO",q:"Qui a composé la Symphonie du Nouveau Monde ?",o:["Antonín Dvořák","Johannes Brahms","Gustav Mahler","Anton Bruckner"],e:"Il l'écrit en 1893, pendant son séjour aux États-Unis."},
+{p:"RO",q:"De quelle nationalité était Edvard Grieg ?",o:["Norvégienne","Suédoise","Danoise","Finlandaise"],e:"Sa musique pour Peer Gynt contient « Dans l'antre du roi de la montagne »."},
+{p:"RO",q:"D'après Mahler, une symphonie doit :",o:["Être comme le monde, tout embrasser","Être courte","Rester simple","Se passer de l'orchestre"],e:"Il l'aurait dit à Sibelius en 1907."},
+{p:"RO",q:"En Italie, Verdi est devenu un symbole :",o:["Du Risorgimento, l'unification de l'Italie","De la Révolution française","Du nationalisme russe","De l'Empire britannique"],e:"Le chœur « Va, pensiero » de Nabucco est devenu un chant patriotique."},
+{p:"RO",q:"La Truite est un lied de :",o:["Franz Schubert","Robert Schumann","Johannes Brahms","Gustav Mahler"],e:"Il en a repris la mélodie dans son Quintette « La Truite »."},
+{p:"RO",q:"Dans quelle ville Chopin a-t-il vécu la plus grande partie de sa vie d'adulte ?",o:["Paris","Londres","Vienne","Berlin"],e:"Il quitte la Pologne en 1830 et n'y reviendra jamais."},
+{p:"RO",q:"Anton Bruckner était :",o:["Un organiste très croyant","Un athée militant","Un violoniste virtuose","Un chanteur d'opéra"],e:"Il a dédié sa 9e symphonie « au bon Dieu »."},
+{p:"RO",q:"Que célèbre l'Ouverture 1812 de Tchaïkovski ?",o:["La victoire de la Russie sur l'armée de Napoléon","La Révolution française","L'unification de l'Italie","L'indépendance américaine"],e:"La partition prévoit de vrais coups de canon."},
+{p:"RO",q:"Quelle forme Liszt a-t-il créée ?",o:["Le poème symphonique","Le concerto","Le quatuor à cordes","L'opéra"],e:"C'est une pièce d'orchestre en un mouvement, inspirée d'un poème, d'un tableau ou d'une idée."},
+// ---------- MODERNE ----------
+{p:"MO",q:"À quel courant associe-t-on souvent Debussy, même s'il refusait cette étiquette ?",o:["L'impressionnisme","L'expressionnisme","Le dodécaphonisme","Le minimalisme"],e:"Le mot vient de la peinture de Monet ; Debussy lui-même n'aimait pas ce terme."},
+{p:"MO",q:"Quelle œuvre de Stravinsky a provoqué un scandale à sa création en 1913 ?",o:["Le Sacre du printemps","Petrouchka","L'Oiseau de feu","Apollon musagète"],e:"Le soir de la première, au théâtre des Champs-Élysées, le public a sifflé et crié."},
+{p:"MO",q:"Lequel de ces titres est de Maurice Ravel ?",o:["Le Boléro","Clair de lune","Les Quatre Saisons","Le Requiem"],e:"Un seul thème répété en un long crescendo d'orchestre (1928)."},
+{p:"MO",q:"Quelle méthode de composition Arnold Schoenberg a-t-il mise au point ?",o:["Le dodécaphonisme","Le jazz","Le minimalisme","La musique concrète"],e:"Les 12 notes de la gamme chromatique sont rangées dans une série, sans qu'aucune ne domine."},
+{p:"MO",q:"Alban Berg et Anton Webern ont été les élèves de :",o:["Arnold Schoenberg","Gustav Mahler","Johannes Brahms","Richard Strauss"],e:"Avec lui, ils forment ce qu'on appelle la « seconde école de Vienne »."},
+{p:"MO",q:"En plus de composer, Béla Bartók était :",o:["Ethnomusicologue : il recueillait les chants populaires","Peintre","Poète","Architecte"],e:"Il a enregistré des milliers de chants paysans en Hongrie, en Roumanie et ailleurs."},
+{p:"MO",q:"Dans Pierre et le Loup de Prokofiev, chaque personnage est représenté par :",o:["Un instrument ou un groupe d'instruments","Un chanteur","Une couleur","Un danseur"],e:"L'oiseau est joué par la flûte, le canard par le hautbois et le loup par trois cors."},
+{p:"MO",q:"George Gershwin a mélangé :",o:["Le jazz et la musique classique","Le rock et la musique classique","Le folk et la musique classique","Le rap et la musique classique"],e:"Sa Rhapsody in Blue (1924) en est l'exemple le plus célèbre."},
+{p:"MO",q:"Qui a composé Rhapsody in Blue ?",o:["George Gershwin","Leonard Bernstein","Aaron Copland","Samuel Barber"],e:"Elle commence par un célèbre glissando de clarinette."},
+{p:"MO",q:"De quelle nationalité était Heitor Villa-Lobos ?",o:["Brésilienne","Argentine","Mexicaine","Chilienne"],e:"Il est le plus célèbre compositeur d'Amérique latine."},
+{p:"MO",q:"Quelles pièces pour piano Erik Satie a-t-il composées ?",o:["Les Gymnopédies","Les Nocturnes","Les Mazurkas","Les Polonaises"],e:"Elles datent de 1888 ; Debussy en a orchestré deux."},
+{p:"MO",q:"Combien de concertos pour piano Prokofiev a-t-il composés ?",o:["5","2","3","7"],e:"Il était lui-même un excellent pianiste."},
+{p:"MO",q:"Francis Poulenc faisait partie :",o:["Du Groupe des Six","Du Groupe des Cinq","De la seconde école de Vienne","Des minimalistes américains"],e:"Ce groupe de jeunes compositeurs français était soutenu par le poète Jean Cocteau."},
+{p:"MO",q:"Dmitri Chostakovitch a composé sous la menace du régime de :",o:["Staline","Napoléon III","Mao Zedong","Mussolini"],e:"En 1936, la Pravda attaque violemment son opéra Lady Macbeth de Mtsensk."},
+{p:"MO",q:"Qui a composé La Mer (1905) ?",o:["Claude Debussy","Maurice Ravel","Gabriel Fauré","Paul Dukas"],e:"Trois « esquisses symphoniques » qui évoquent les mouvements de l'eau et du vent."},
+{p:"MO",q:"Comment Anton Webern est-il mort en 1945 ?",o:["Tué par erreur par un soldat américain","De vieillesse","Pendant un concert","Dans un accident de train"],e:"Il est sorti fumer un cigare un soir de couvre-feu, en Autriche occupée."},
+{p:"MO",q:"Wozzeck est un opéra de :",o:["Alban Berg","Arnold Schoenberg","Anton Webern","Richard Strauss"],e:"Créé à Berlin en 1925, il raconte l'histoire d'un pauvre soldat."},
+{p:"MO",q:"Qui a composé les Bachianas brasileiras ?",o:["Heitor Villa-Lobos","Alberto Ginastera","Astor Piazzolla","Silvestre Revueltas"],e:"Il y mêle le style de Bach et les musiques populaires du Brésil."},
+{p:"MO",q:"Où Béla Bartók est-il mort en 1945, loin de sa Hongrie natale ?",o:["À New York","À Paris","À Londres","À Moscou"],e:"Il avait quitté l'Europe en 1940 pour fuir le nazisme."},
+{p:"MO",q:"Sur combien de sons repose une série dodécaphonique ?",o:["12","7","5","24"],e:"« Dodéca » signifie douze en grec : les 12 demi-tons de la gamme chromatique."},
+// ---------- CONTEMPORAIN ----------
+{p:"CO",q:"Qui a écrit 4'33\", une pièce où le musicien ne joue aucune note ?",o:["John Cage","Philip Glass","Arvo Pärt","Steve Reich"],e:"La « musique », ce sont les bruits de la salle pendant 4 minutes 33 secondes (1952)."},
+{p:"CO",q:"Le « tintinnabuli » est le style de :",o:["Arvo Pärt","Philip Glass","Steve Reich","John Adams"],e:"Le mot vient du latin pour « clochettes » : une mélodie simple accompagnée par les notes d'un accord."},
+{p:"CO",q:"On classe généralement Philip Glass parmi les compositeurs :",o:["Minimalistes","Romantiques","Baroques","Sériels"],e:"Lui-même préfère parler de « musique aux structures répétitives »."},
+{p:"CO",q:"En plus de composer, Olivier Messiaen était :",o:["Ornithologue : il notait les chants d'oiseaux","Violoniste","Peintre","Romancier"],e:"Il a transcrit des centaines de chants d'oiseaux, comme dans son Catalogue d'oiseaux."},
+{p:"CO",q:"Quelle technique est associée à György Ligeti ?",o:["La micropolyphonie","Le tintinnabuli","Le phasing","Le leitmotiv"],e:"De très nombreuses lignes serrées forment une masse sonore qui bouge lentement, comme dans Atmosphères."},
+{p:"CO",q:"Quelle institution Pierre Boulez a-t-il fondée à Paris ?",o:["L'IRCAM","Le CNRS","L'UNESCO","La Philharmonie"],e:"Cet institut de recherche sur le son et la musique ouvre en 1977, à côté du centre Pompidou."},
+{p:"CO",q:"Karlheinz Stockhausen a été un pionnier de :",o:["La musique électronique","L'opéra baroque","Le jazz","Le rock"],e:"Il a travaillé dans le studio de musique électronique de la radio de Cologne."},
+{p:"CO",q:"Comment surnomme-t-on la Symphonie n° 3 de Górecki ?",o:["Symphonie des chants plaintifs","Symphonie tragique","Symphonie héroïque","Symphonie pastorale"],e:"Un disque de 1992 en a fait un immense succès."},
+{p:"CO",q:"Quelle technique Steve Reich a-t-il mise au point ?",o:["Le phasing (le déphasage)","Le leitmotiv","Le bel canto","La basse continue"],e:"Deux musiciens répètent le même motif, l'un accélère très légèrement et ils se décalent peu à peu."},
+{p:"CO",q:"À quelle religion le compositeur John Tavener s'est-il converti ?",o:["L'orthodoxie","L'islam","Le bouddhisme","Le judaïsme"],e:"Il rejoint l'Église orthodoxe en 1977 ; sa musique s'en inspire."},
+{p:"CO",q:"De quelle nationalité était Kaija Saariaho ?",o:["Finlandaise","Suédoise","Norvégienne","Danoise"],e:"Elle a vécu et travaillé à Paris, notamment à l'IRCAM."},
+{p:"CO",q:"De quelle nationalité était Tōru Takemitsu ?",o:["Japonaise","Chinoise","Coréenne","Thaïlandaise"],e:"Il a mêlé musique occidentale et instruments japonais."},
+{p:"CO",q:"Alfred Schnittke est connu pour :",o:["Le polystylisme : mélanger des styles de toutes les époques","Le minimalisme","La musique concrète","Le tintinnabuli"],e:"Une même œuvre peut faire entendre du baroque, du romantique et du moderne."},
+{p:"CO",q:"Qui a composé Music for 18 Musicians ?",o:["Steve Reich","Philip Glass","John Adams","Terry Riley"],e:"Une œuvre minimaliste d'environ une heure, créée en 1976."},
+{p:"CO",q:"Quel opéra John Adams a-t-il composé en 1987 ?",o:["Nixon in China","Einstein on the Beach","Wozzeck","Akhnaten"],e:"Il raconte la visite du président américain Richard Nixon en Chine en 1972."},
+{p:"CO",q:"Où Messiaen a-t-il composé son Quatuor pour la fin du Temps ?",o:["Dans un camp de prisonniers de guerre","Dans une église de Paris","Au Conservatoire","Sur un bateau"],e:"Prisonnier en Silésie, il l'a créé dans le camp en 1941, devant les prisonniers."},
+{p:"CO",q:"Qui a composé l'opéra Einstein on the Beach (1976) ?",o:["Philip Glass","John Adams","Steve Reich","Terry Riley"],e:"Il dure près de cinq heures, sans entracte : le public peut entrer et sortir."},
+{p:"CO",q:"Dans quel film entend-on Atmosphères de Ligeti ?",o:["2001 : l'odyssée de l'espace","Star Wars","Alien","Blade Runner"],e:"Stanley Kubrick l'a utilisé en 1968, sans en demander l'autorisation au compositeur."},
+{p:"CO",q:"Quel type de piano John Cage utilisait-il, en glissant vis et gommes entre les cordes ?",o:["Le piano préparé","Le piano droit","Le piano à queue","Le piano électrique"],e:"Le piano sonne alors comme un ensemble de percussions."},
+{p:"CO",q:"Que signifie Spiegel im Spiegel, le titre d'une œuvre d'Arvo Pärt ?",o:["Miroir dans le miroir","Le son du son","Le temps du temps","La vie de la vie"],e:"Un titre en allemand pour une pièce très calme (1978), écrite pour violon et piano."},
+];
+const QTITLE={periode:"Quelle période ?",croises:"Se sont-ils croisés ?",questions:"Quiz d'histoire de la musique"};
 let Q=null;
+const qPool=()=>QUESTIONS.filter(x=>cfg.periods.includes(x.p));
 const pick = a => a[Math.floor(Math.random()*a.length)];
 function startQuiz(mode){
   hideInfo();
-  const pool=compPool(); if(pool.length<4) return;
+  const pool=mode==="questions"?qPool():compPool(); if(pool.length<4) return;
   Q={mode, n:10, i:0, score:0, streak:0, best:0, items:[]};
-  if(mode==="periode") Q.items=shuffle(pool.slice()).slice(0,Q.n);
+  if(mode==="questions") Q.items=shuffle(pool.slice()).slice(0,Q.n).map(x=>({...x,sh:shuffle(x.o.map((t,i)=>({t,ok:i===0})))}));
+  else if(mode==="periode") Q.items=shuffle(pool.slice()).slice(0,Q.n);
   else { const used=new Set(); for(let k=0;k<Q.n;k++){const it=pairFor(pool,k%2===0,used); if(it) Q.items.push(it);} shuffle(Q.items); }
   Q.n=Q.items.length;
-  $("qTitle").textContent = mode==="periode" ? "Quelle période ?" : "Se sont-ils croisés ?";
+  $("qTitle").textContent = QTITLE[mode];
   show("quiz"); askQ();
 }
 // une paire sans ambiguïté : nettement « oui » ou nettement « non » (marge plus grande si une date est approximative)
@@ -1074,6 +1229,14 @@ function qScore(){
 }
 function askQ(){
   Q.done=false; qScore();
+  if(Q.mode==="questions"){
+    const x=Q.items[Q.i], P=PERIODS[x.p];
+    $("qBody").innerHTML=`<span class="chip" style="background:${P.c}">${P.n}</span>
+      <div class="title text-2xl md:text-3xl font-black mt-2 leading-tight">${esc(x.q)}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">${x.sh.map((a,i)=>`<button class="btn bg-white/10 text-left text-[17px]" data-ans="${i}">${esc(a.t)}</button>`).join("")}</div>
+      <div id="qFb"></div>`;
+    return;
+  }
   if(Q.mode==="periode"){
     const m=Q.items[Q.i];
     $("qBody").innerHTML=`<p class="opacity-75 text-sm">À quelle période rattache-t-on ${m.f?"cette compositrice":"ce compositeur"} ?</p>
@@ -1097,8 +1260,15 @@ function barsHTML(a,b){
 }
 $("qBody").addEventListener("click",e=>{
   const b=e.target.closest("[data-ans]"); if(!b||!Q||Q.done) return;
-  Q.done=true; let ok, msg;
-  if(Q.mode==="periode"){
+  Q.done=true; let ok, msg, ids;
+  if(Q.mode==="questions"){
+    const x=Q.items[Q.i], good=x.sh.find(a=>a.ok); ok=x.sh[+b.dataset.ans].ok;
+    $("qBody").querySelectorAll("[data-ans]").forEach(el=>{const a=x.sh[+el.dataset.ans]; el.disabled=true;
+      if(a.ok){el.style.background="#15803d";el.style.outline="3px solid #ffcf4a";} else if(el===b){el.style.background="#be123c";} else el.style.opacity=.35;});
+    msg=`<p class="mt-1">Réponse : <b>${esc(good.t)}</b></p><p class="mt-2 opacity-90">${esc(x.e)}</p>`;
+    const txt=x.q+" "+good.t;
+    ids=COMPOSERS.filter(m=>txt.includes(m.n)||(m.s.length>3&&new RegExp("(^|[^\\p{L}])"+m.s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^\\p{L}])","u").test(txt))).slice(0,3);
+  } else if(Q.mode==="periode"){
     const m=Q.items[Q.i]; ok=m.p.includes(b.dataset.ans);
     $("qBody").querySelectorAll("[data-ans]").forEach(x=>{x.disabled=true; x.style.opacity=m.p.includes(x.dataset.ans)?1:.3; if(m.p.includes(x.dataset.ans)) x.style.outline="3px solid #ffcf4a";});
     msg=`<p class="mt-1"><b>${esc(m.n)}</b> · ${dates(m)}${m.d==null?" (toujours en vie)":""} · <b>${periodNames(m)}</b></p>
@@ -1113,7 +1283,8 @@ $("qBody").addEventListener("click",e=>{
   }
   if(ok){Q.score++;Q.streak++;Q.best=Math.max(Q.best,Q.streak);} else Q.streak=0;
   qScore();
-  const last=Q.i>=Q.n-1, ids=Q.mode==="periode"?[Q.items[Q.i]]:Q.items[Q.i];
+  const last=Q.i>=Q.n-1;
+  if(!ids) ids=Q.mode==="periode"?[Q.items[Q.i]]:Q.items[Q.i];
   $("qFb").innerHTML=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.25)"><div class="title text-2xl font-black ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo !":"Raté…"}</div>${msg}
     <div class="flex flex-wrap gap-2 mt-3">${ids.map(m=>`<button class="opt text-sm" data-comp="${m.id}">👤 Fiche de ${esc(m.s)}</button>`).join("")}</div>
     <button id="qNext" class="btn bg-yellow-300 text-[#4a0f1f] w-full mt-4">${last?"Voir le résultat":"Question suivante →"}</button></div>`;
