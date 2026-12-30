@@ -1631,7 +1631,7 @@ const PCOL=["#2563eb","#dc2626","#16a34a","#d97706"];
 const C={role:null, net:null, me:null, voice:true, voiceName:store.get("champ-voix",""), n:10, S:null, timers:[], utter:null};
 const myId=(()=>{let id=store.get("champ-id",null); if(!id){id=Math.random().toString(36).slice(2,10); store.set("champ-id",id);} return id;})();
 function champTimers(){ C.timers.forEach(t=>clearTimeout(t)); C.timers=[]; clearInterval(C.tick); }
-function champStop(){ champTimers(); try{speechSynthesis.cancel()}catch(e){} if(C.net){C.net.close();C.net=null;} C.role=null; C.S=null; }
+function champStop(){ champTimers(); micStop(); try{speechSynthesis.cancel()}catch(e){} if(C.net){C.net.close();C.net=null;} C.role=null; C.S=null; }
 // ---- voix
 function frVoices(){ try{ return speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)); }catch(e){ return []; } }
 function bestVoice(){
@@ -1685,6 +1685,7 @@ function champLobby(view){
 function champSay(t){
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); const v=bestVoice(); if(v){u.voice=v;u.lang=v.lang;} else u.lang="fr-FR"; u.rate=1; speechSynthesis.speak(u); return u; }catch(e){ return null; }
 }
+$("chBody").addEventListener("keydown",e=>{ if(e.target.id==="chAnsIn"&&e.key==="Enter"){ e.preventDefault(); const v=e.target.value.trim(); if(v&&C.S) answerFrom(C.S.who,[v]); } });
 $("chBody").addEventListener("input",e=>{
   if(e.target.dataset.nom!=null){ const ns=store.get("champ-noms",["Joueur 1","Joueur 2","Joueur 3"]); ns[+e.target.dataset.nom]=e.target.value; store.set("champ-noms",ns); }
   if(e.target.id==="chMe") store.set("champ-moi",e.target.value);
@@ -1695,7 +1696,15 @@ $("champ").addEventListener("pointerdown",e=>{ const bz=e.target.closest("[data-
 $("champ").addEventListener("click",async e=>{
   const nb=e.target.closest("[data-nb]"); if(nb){ store.set("champ-nb",+nb.dataset.nb); champLobby(); return; }
   const qn=e.target.closest("[data-qn]"); if(qn){ C.n=+qn.dataset.qn; champLobby(); return; }
-  const an=e.target.closest("[data-cans]"); if(an){ answerFrom(an.dataset.who, +an.dataset.cans); return; }
+  // on ignore la fin du « toucher » du buzzer, qui tomberait sur un bouton apparu à sa place
+  if(C.buzzAt&&Date.now()-C.buzzAt<600&&e.target.closest("[data-cact]")) return;
+  const ca=e.target.closest("[data-cact]");
+  if(ca){ const who=C.S&&C.S.who, act=ca.dataset.cact;
+    if(act==="send"){ const v=(($("chAnsIn")||{}).value||"").trim(); if(v) answerFrom(who,[v]); }
+    if(act==="pass") answerFrom(who,[]);
+    if(act==="mic"){ ca.classList.add("hidden"); const m=$("chMicMsg"); if(m) m.textContent="Je t'écoute…"; micStart(who); }
+    if(act==="fix") hostOverride();
+    return; }
   const a=e.target.closest("[data-ch]"); if(!a) return;
   const act=a.dataset.ch, msg=t=>{const m=$("chMsg"); if(m) m.textContent=t;};
   if(act==="test"){ champSay("Bonjour ! Je suis la voix du Champion. Prêts à buzzer ?"); return; }
@@ -1791,35 +1800,84 @@ function readEnd(){
 }
 function stopReading(){ C.utter=null; clearInterval(C.tick); try{speechSynthesis.cancel()}catch(e){} }
 function buzzFrom(id){
-  if(C.role==="guest"){ C.net&&C.net.send({t:"buzz",id}); const b=$("chBuzz"); if(b){b.disabled=true;b.textContent="…";} return; }
-  hostBuzz(id);
+  if(C.role==="guest"){ C.net&&C.net.send({t:"buzz",id}); const b=$("chBuzz"); if(b){b.disabled=true;b.textContent="…";} micStart(id); return; }
+  if(hostBuzz(id)){ micStart(id); champRender(); }
+}
+// ---- vérification de la réponse dictée ou écrite
+const ALT={"Jean-Sébastien Bach":["bach"],"Antonio Vivaldi":["vivaldi"],"Wolfgang Amadeus Mozart":["mozart"],"Ludwig van Beethoven":["beethoven"],"Frédéric Chopin":["chopin"],"Claude Debussy":["debussy"],"Maurice Ravel":["ravel"],"Joseph Haydn":["haydn","aiden","haiden","haydin"],"Jean-Baptiste Lully":["lully","luli","lulli"],"Hildegarde de Bingen":["hildegarde","bingen"],"Richard Wagner":["wagner"],"Igor Stravinsky":["stravinsky","stravinski"],"Giuseppe Verdi":["verdi"],"Piotr Ilitch Tchaïkovski":["tchaikovski","tchaikovsky","tchaikowsky"],"Erik Satie":["satie"],"George Gershwin":["gershwin"],"Olivier Messiaen":["messiaen","messian"],"Arvo Pärt":["arvo part","arvo","part"],"John Williams":["williams"],"Georg Friedrich Haendel":["haendel","handel","hendel"],"Claudio Monteverdi":["monteverdi"],"Camille Saint-Saëns":["saint saens","saint sans","saint saen"],
+"Les Quatre Saisons":["quatre saisons","4 saisons"],"Le Boléro":["bolero"],"Le Sacre du printemps":["sacre du printemps","le sacre"],"Pierre et le Loup":["pierre et le loup"],"La Flûte enchantée":["flute enchantee"],"Le Carnaval des animaux":["carnaval des animaux"],"La 9e symphonie de Beethoven":["9e symphonie","9eme symphonie","neuvieme symphonie","symphonie n 9","symphonie numero 9","neuvieme","hymne a la joie"],"Casse-Noisette":["casse noisette","casse noisettes"],"Le Messie":["messie"],"Rhapsody in Blue":["rhapsody in blue","rhapsodie in blue","rapsodie en bleu","rhapsodie en bleu","rhapsody"],"La Symphonie du Nouveau Monde":["nouveau monde"],"L'Orfeo":["orfeo","orfee","orphee"],"4'33\"":["4 33","433","quatre trente trois","4 minutes 33","4 min 33","quatre minutes trente trois"],"Carmen":["carmen"],"La Mer":["la mer","mer"],"Le Requiem de Mozart":["requiem"],
+"La fugue":["fugue"],"Le concerto":["concerto"],"La symphonie":["symphonie"],"L'opéra":["opera"],"Le canon":["canon"],"Le lied":["lied","lid","lieder"],"L'oratorio":["oratorio"],"Le quatuor à cordes":["quatuor"],"Le rondo":["rondo","rondeau"],"Le thème et variations":["variations","variation"],"La messe":["messe"],"Le poème symphonique":["poeme symphonique"],"La sonate":["sonate"],"La suite":["suite"],"Le madrigal":["madrigal","madrigaux"],
+"Le chant grégorien":["gregorien"],"Le minimalisme":["minimalisme","minimaliste","minimal"],"L'impressionnisme":["impressionnisme","impressionniste"],"Le jazz":["jazz","jaz","djaz"],"La musique concrète":["musique concrete","concrete"],"Le dodécaphonisme":["dodecaphonisme","dodecaphonique","dodecaphonie","serielle","serialisme"],"Le romantisme":["romantisme","romantique"],"Le blues":["blues","blouse","blous"],"Le rock'n'roll":["rock n roll","rock and roll","rocknroll","rock"],"Le hip-hop":["hip hop","hiphop","rap"],"Le baroque":["baroque"],"L'école de Notre-Dame":["notre dame"],"Le reggae":["reggae","rege","regue","reggay"],"Le gospel":["gospel"]};
+const normA=t=>(" "+String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim()+" ");
+function lev(a,b){ const m=a.length,n=b.length; if(!m||!n) return m||n; let d=Array.from({length:n+1},(_,j)=>j); for(let i=1;i<=m;i++){ let prev=d[0]; d[0]=i; for(let j=1;j<=n;j++){ const t=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=t; } } return d[n]; }
+function matchAnswer(q,texts){
+  const full=normA(q.a).trim().replace(/^(le|la|les|l|un|une) /,"");
+  const alts=(ALT[q.a]||[]).map(x=>normA(x).trim()).concat(full);
+  return [].concat(texts).some(t=>{
+    const T=normA(t); if(T.trim().length<2) return false;
+    const ws=T.trim().split(" ");
+    return alts.some(a=>{
+      if(T.includes(" "+a+" ")) return true;
+      const k=a.split(" ").length;
+      for(let i=0;i+k<=ws.length;i++){ const w=ws.slice(i,i+k).join(" "); if(a.length>=5&&lev(w,a)<=Math.floor(a.length/5)) return true; }
+      return false;
+    });
+  });
+}
+// ---- micro : reconnaissance vocale de l'appareil (Chrome, Safari…) ; sinon on écrit (ou on dicte avec le micro du clavier)
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function micStop(){ if(C.rec){ try{C.rec.onend=null;C.rec.abort()}catch(e){} C.rec=null; } }
+function micStart(id){
+  micStop(); C.heard=[]; C.buzzAt=Date.now();
+  if(!SR) return;
+  try{
+    const r=new SR(); r.lang="fr-FR"; r.interimResults=true; r.maxAlternatives=5; r.continuous=false;
+    r.onresult=ev=>{
+      const res=ev.results[ev.results.length-1], alts=Array.from(res).map(x=>x.transcript);
+      C.heard=alts; const box=$("chHeard"); if(box) box.textContent="« "+alts[0]+" »";
+      if(res.isFinal){ micStop(); answerFrom(id,alts); }
+    };
+    r.onerror=ev=>{ C.rec=null; const m=$("chMicMsg"); if(m) m.textContent=ev.error==="not-allowed"||ev.error==="service-not-allowed"?"Micro refusé : écris ta réponse.":"Je n'ai rien entendu : réessaie ou écris ta réponse."; const mb=$("chMicBtn"); if(mb) mb.classList.remove("hidden"); };
+    r.onend=()=>{ if(C.rec===r){ C.rec=null; if(C.heard.length) answerFrom(id,C.heard); else { const mb=$("chMicBtn"); if(mb) mb.classList.remove("hidden"); } } };
+    C.rec=r; r.start();
+  }catch(e){ C.rec=null; }
 }
 function hostBuzz(id){
-  const S=C.S; if(!S||S.state!=="reading"||S.locked.includes(id)||!S.players.some(p=>p.id===id)) return;
+  const S=C.S; if(!S||S.state!=="reading"||S.locked.includes(id)||!S.players.some(p=>p.id===id)) return false;
   stopReading(); champTimers();
-  const q=CHAMP[S.order[S.i]], same=CHAMP.filter(x=>x.k===q.k&&x.a!==q.a);
-  S.opts=shuffle([q.a].concat(shuffle(same.slice()).slice(0,3).map(x=>x.a)));
-  S.state="answer"; S.who=id; S.pts=ptsFor(S.w,S.words.length); S.deadline=Date.now()+10000;
+  S.state="answer"; S.who=id; S.pts=ptsFor(S.w,S.words.length); S.deadline=Date.now()+15000; S.heard=null;
   hostSync();
-  C.timers.push(setTimeout(()=>{ if(S.state==="answer"&&S.who===id) hostAnswer(id,-1); },10000));
+  // passé le délai, on prend ce que le micro a entendu (s'il a entendu quelque chose)
+  C.timers.push(setTimeout(()=>{ if(S.state==="answer"&&S.who===id){ if(C.role!=="guest"&&C.rec&&C.heard.length){ const h=C.heard; micStop(); hostAnswer(id,h); } else hostAnswer(id,[]); } },15000));
+  return true;
 }
-function answerFrom(id,k){
-  if(C.role==="guest"){ C.net&&C.net.send({t:"ans",id,k}); return; }
-  hostAnswer(id,k);
+function answerFrom(id,texts){
+  micStop();
+  if(C.role==="guest"){ C.net&&C.net.send({t:"ans",id,texts}); return; }
+  hostAnswer(id,texts);
 }
-function hostAnswer(id,k){
+function hostAnswer(id,texts){
   const S=C.S; if(S.state!=="answer"||S.who!==id) return;
   champTimers();
-  const q=CHAMP[S.order[S.i]], ok=k>=0&&S.opts[k]===q.a, p=S.players.find(x=>x.id===id);
-  if(ok){ p.score+=S.pts; S.res={id,ok:true,pts:S.pts,choice:S.opts[k]}; reveal(); return; }
-  S.res={id,ok:false,choice:k>=0?S.opts[k]:null}; S.locked.push(id); S.state="wrong"; S.who=null; hostSync();
-  if(S.locked.length>=S.players.length){ C.timers.push(setTimeout(reveal,1500)); return; }
-  C.timers.push(setTimeout(()=>{ if(S.state!=="wrong") return; S.state="reading"; S.res=null; hostSync(); if(S.w>=S.words.length) readEnd(); else readFrom(S.w); },1800));
+  texts=[].concat(texts||[]).filter(Boolean).slice(0,5);
+  const q=CHAMP[S.order[S.i]], ok=matchAnswer(q,texts), p=S.players.find(x=>x.id===id);
+  if(ok){ p.score+=S.pts; S.res={id,ok:true,pts:S.pts,choice:texts[0]}; reveal(true); return; }
+  S.res={id,ok:false,choice:texts[0]||null,pts:S.pts}; S.locked.push(id); S.state="wrong"; S.who=null; hostSync();
+  if(C.voice) champSay(texts[0]?"Non.":"Temps écoulé.");
+  if(S.locked.length>=S.players.length){ C.timers.push(setTimeout(reveal,2600)); return; }
+  // la voix reprend la définition là où elle s'était arrêtée
+  C.timers.push(setTimeout(()=>{ if(S.state!=="wrong") return; S.state="reading"; S.res=null; hostSync(); if(S.w>=S.words.length) readEnd(); else readFrom(S.w); },2600));
 }
-function reveal(){
-  const S=C.S; stopReading(); champTimers();
+// l'appareil qui mène la partie peut corriger une réponse juste que la reconnaissance a mal comprise
+function hostOverride(){
+  const S=C.S; if(!S||!S.res||S.res.ok||!["wrong","reveal"].includes(S.state)) return;
+  const p=S.players.find(x=>x.id===S.res.id); if(!p) return;
+  S.locked=S.locked.filter(x=>x!==p.id); p.score+=S.res.pts||1; S.res={id:p.id,ok:true,pts:S.res.pts||1,choice:S.res.choice,fix:1}; reveal(true);
+}
+function reveal(good){
+  const S=C.S; stopReading(); champTimers(); micStop();
   S.state="reveal"; S.w=S.words.length; S.ans=CHAMP[S.order[S.i]].a; hostSync();
-  if(C.voice) C.timers.push(setTimeout(()=>{ if(S.state==="reveal") champSay("La réponse était : "+S.ans); },400));
+  if(C.voice) C.timers.push(setTimeout(()=>{ if(S.state==="reveal") champSay((good?"Oui ! C'était bien : ":"La réponse était : ")+S.ans.replace(/^4'33"$/,"4 minutes 33")); },300));
 }
 function hostMsg(m){
   const S=C.S; if(!S||C.role!=="host") return;
@@ -1829,9 +1887,10 @@ function hostMsg(m){
     hostSync();
   }
   if(m.t==="buzz") hostBuzz(m.id);
-  if(m.t==="ans") hostAnswer(m.id,m.k);
+  if(m.t==="ans") hostAnswer(m.id,m.texts);
 }
-function guestMsg(m){ if(C.role!=="guest"||m.t!=="s") return; C.S=m.S; if(m.S.deadline) C.S.deadline=Date.now()+(m.S.deadline-m.now); champRender(); }
+function guestMsg(m){ if(C.role!=="guest"||m.t!=="s") return; C.S=m.S;
+  if(C.rec&&!(m.S.state==="answer"&&m.S.who===C.me)&&!(m.S.state==="reading")) micStop(); if(m.S.deadline) C.S.deadline=Date.now()+(m.S.deadline-m.now); champRender(); }
 // ---- affichage (même rendu pour l'hôte, les invités et le jeu sur un seul appareil)
 function champRender(){
   const S=C.S; if(!S) return;
@@ -1864,15 +1923,22 @@ function champRender(){
   if(S.state==="reading"&&S.w>=S.words.length&&S.deadline) h+=`<p class="text-sm opacity-80 mt-1">Définition terminée : dernières secondes pour buzzer !</p>`;
   if(S.state==="answer"){
     const p=S.players.find(x=>x.id===S.who), mine=C.role==="local"||S.who===me;
+    const listening=!!C.rec;
     h+=`<div class="mt-4 rounded-xl p-4" style="background:${p.c}44;border:2px solid ${p.c}"><div class="title text-2xl font-black">${esc(p.name)} a buzzé ! <span class="text-base">(${S.pts} pt${S.pts>1?"s":""} en jeu)</span></div>
-      ${mine?`<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">${S.opts.map((o,k)=>`<button class="btn bg-white text-[#1e0610] text-left text-[17px]" data-cans="${k}" data-who="${S.who}">${esc(o)}</button>`).join("")}</div>`:`<p class="mt-2 opacity-85">Réponse en cours…</p>`}
+      ${mine?`<div class="mt-3 flex items-center gap-3"><div class="text-4xl ${listening?"animate-pulse":""}">🎙️</div><div><div id="chMicMsg" class="font-extrabold">${SR?(listening?"Dis ta réponse…":"Touche le micro pour dicter, ou écris."):"Écris ta réponse (sur iPad, le micro du clavier permet de la dicter)."}</div><div id="chHeard" class="text-lg text-yellow-200">${C.heard&&C.heard.length?"« "+esc(C.heard[0])+" »":""}</div></div>
+          ${SR?`<button id="chMicBtn" class="btn bg-white/15 ml-auto ${listening?"hidden":""}" data-cact="mic">🎙️ Dicter</button>`:""}</div>
+        <div class="flex gap-2 mt-3"><input id="chAnsIn" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-black font-bold text-lg" placeholder="Ta réponse" autocomplete="off" autocapitalize="off" enterkeyhint="send"><button class="btn bg-yellow-300 text-[#4a0f1f]" data-cact="send">OK</button></div>
+        <button class="text-sm underline opacity-75 mt-2" data-cact="pass">Je ne sais pas</button>`:`<p class="mt-2 opacity-85">${esc(p.name)} donne sa réponse…</p>`}
       <div class="h-2 rounded-full bg-white/20 mt-3 overflow-hidden"><div id="chBar" class="h-full bg-yellow-300" style="width:100%"></div></div></div>`;
   }
-  if(S.state==="wrong"&&S.res){ const p=S.players.find(x=>x.id===S.res.id); h+=`<div class="mt-4 rounded-xl p-3 bg-rose-700/70 font-extrabold">✗ ${esc(p.name)} : ${S.res.choice?esc(S.res.choice)+", c'est faux":"temps écoulé"}. La lecture reprend…</div>`; }
+  if(S.state==="wrong"&&S.res){ const p=S.players.find(x=>x.id===S.res.id); const others=S.locked.length<S.players.length;
+    h+=`<div class="mt-4 rounded-xl p-3 bg-rose-700/70 font-extrabold">✗ ${esc(p.name)} : ${S.res.choice?"« "+esc(S.res.choice)+" », c'est faux":"pas de réponse"}.${others?" La lecture reprend…":""}
+      ${isHost&&S.res.choice?`<div><button class="btn bg-white/20 text-sm mt-2" data-cact="fix">✓ C'était juste (mal compris)</button></div>`:""}</div>`; }
   if(S.state==="reveal"){
     const p=S.res&&S.res.ok?S.players.find(x=>x.id===S.res.id):null;
     h+=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.3)"><div class="title text-2xl font-black ${p?"text-green-300":"text-yellow-200"}">${p?`Bravo ${esc(p.name)} ! +${S.res.pts}`:"Personne n'a trouvé"}</div>
-      <p class="mt-1 text-lg">Réponse : <b>${esc(S.ans)}</b></p></div>`;
+      <p class="mt-1 text-lg">Réponse : <b>${esc(S.ans)}</b></p>${p&&S.res.choice?`<p class="text-sm opacity-80">Réponse donnée : « ${esc(S.res.choice)} »${S.res.fix?" (validée par l'hôte)":""}</p>`:""}
+      ${!p&&isHost&&S.res&&S.res.choice?`<button class="btn bg-white/15 text-sm mt-2" data-cact="fix">✓ « ${esc(S.res.choice)} » était juste</button>`:""}</div>`;
   }
   // buzzers
   if(["ready","reading","answer","wrong"].includes(S.state)){
@@ -1885,7 +1951,9 @@ function champRender(){
       if(meP) h+=`<button id="chBuzz" class="w-full rounded-3xl font-black text-white text-4xl mt-5 select-none" data-buzz="${me}" ${off?"disabled":""} style="background:${meP.c};min-height:170px;opacity:${off?.35:1};touch-action:manipulation">${S.locked.includes(me)?"Bloqué":"BUZZ !"}</button>`;
     }
   }
+  const keep=$("chAnsIn"), kv=keep?keep.value:"", kf=keep&&document.activeElement===keep;
   $("chBody").innerHTML=h;
+  if(S.state==="answer"&&$("chAnsIn")){ $("chAnsIn").value=kv; if(kf||(!SR&&!kv)) $("chAnsIn").focus({preventScroll:true}); }
   if(S.state==="answer"){ const bar=$("chBar"), left=Math.max(0,S.deadline-Date.now()); if(bar){ bar.style.transition="none"; bar.style.width=(left/100)+"%"; requestAnimationFrame(()=>{bar.style.transition=`width ${left}ms linear`; bar.style.width="0%";}); } }
   if(S.state==="reveal"&&isHost){ $("chNext").textContent=S.i>=S.n-1?"Voir le classement":"Question suivante →"; dock("chNext",$("chNext").textContent); }
   else dock(null);
