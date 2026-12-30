@@ -318,6 +318,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
 <div id="ghost" class="hidden"></div>
 
 <!-- FICHE D'UNE CARTE DÉJÀ POSÉE -->
+<!-- Bouton « suivant » toujours visible en bas de l'écran -->
+<div id="nextDock" class="hidden fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 flex justify-center" style="padding-bottom:max(14px,env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(30,6,14,.95) 55%,rgba(30,6,14,0))">
+  <button id="dockBtn" class="btn bg-yellow-300 text-[#4a0f1f] w-full max-w-md text-lg shadow-lg"></button>
+</div>
 <div id="info" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3" style="background:rgba(20,4,9,.7)" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="panel w-full max-w-lg p-5 flex gap-4 items-start overflow-y-auto" style="background:#3a0c18;max-height:92vh;-webkit-overflow-scrolling:touch">
     <div id="infoCard" class="hidden sm:block flex-none"></div>
@@ -818,7 +822,16 @@ $("rulesBtn").addEventListener("click",()=>$("rules").classList.toggle("hidden")
 // ---------- JEU ----------
 let G = null;
 const SCREENS=["setup","game","end","vies","quiz"];
-function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));window.scrollTo(0,0)}
+function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));dock(null);window.scrollTo(0,0)}
+// Bouton fixe en bas : il déclenche le bouton « suivant » de l'écran en cours, sans avoir à faire défiler
+let dockTarget=null;
+function dock(id,label){
+  dockTarget=id;
+  $("nextDock").classList.toggle("hidden",!id);
+  document.body.style.paddingBottom=id?"96px":"";
+  if(id) $("dockBtn").textContent=label;
+}
+$("dockBtn").addEventListener("click",()=>{const b=dockTarget&&$(dockTarget); if(b) b.click();});
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function start(){
@@ -1287,12 +1300,13 @@ $("qBody").addEventListener("click",e=>{
   if(!ids) ids=Q.mode==="periode"?[Q.items[Q.i]]:Q.items[Q.i];
   $("qFb").innerHTML=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.25)"><div class="title text-2xl font-black ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo !":"Raté…"}</div>${msg}
     <div class="flex flex-wrap gap-2 mt-3">${ids.map(m=>`<button class="opt text-sm" data-comp="${m.id}">👤 Fiche de ${esc(m.s)}</button>`).join("")}</div>
-    <button id="qNext" class="btn bg-yellow-300 text-[#4a0f1f] w-full mt-4">${last?"Voir le résultat":"Question suivante →"}</button></div>`;
-  $("qNext").focus({preventScroll:true});
+    <button id="qNext" class="hidden" tabindex="-1">${last?"Voir le résultat":"Question suivante →"}</button></div>`;
+  dock("qNext",$("qNext").textContent);
+  $("dockBtn").focus({preventScroll:true});
   $("qFb").scrollIntoView({behavior:"smooth",block:"nearest"});
 });
 $("qBody").addEventListener("click",e=>{
-  if(e.target.closest("#qNext")){ if(Q.i>=Q.n-1) endQuiz(); else {Q.i++; askQ(); window.scrollTo(0,0);} }
+  if(e.target.closest("#qNext")){ dock(null); if(Q.i>=Q.n-1) endQuiz(); else {Q.i++; askQ(); window.scrollTo(0,0);} }
   if(e.target.closest("#qAgain")) startQuiz(Q.mode);
 });
 function endQuiz(){
@@ -1328,10 +1342,12 @@ function place(idx){
     <div class="text-2xl font-black title ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo, bien placé !":"Raté…"}</div>
     <p class="mt-1"><b>${esc(c.t)}</b></p><p class="opacity-90">${whoHTML(c)}</p>
     <p class="mt-2 opacity-90">${esc(c.f)}</p>${anecHTML(c)}${yt}${compBtn(c)}${errHTML(c)}
-    <div class="mt-4"><button id="nextBtn" class="btn bg-yellow-300 text-[#4a0f1f] w-full">${over?"Voir le résultat":(G.deck.length?"Carte suivante →":"Voir le résultat")}</button></div>`;
+    <button id="nextBtn" class="hidden" tabindex="-1">${over?"Voir le résultat":(G.deck.length?"Carte suivante →":"Voir le résultat")}</button>`;
   $("feedback").classList.remove("hidden");
-  $("nextBtn").focus({preventScroll:true});
+  dock("nextBtn",$("nextBtn").textContent);
+  $("dockBtn").focus({preventScroll:true});
   $("nextBtn").addEventListener("click",()=>{
+    dock(null);
     if(over){finish();return}
     G.turn=(G.turn+1)%G.players.length; draw();
   });
@@ -1399,7 +1415,7 @@ function endDrag(){
 }
 document.addEventListener("pointerup",endDrag);
 document.addEventListener("pointercancel",endDrag);
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("game").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT")$("nextBtn").click()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("game").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT"){e.preventDefault();$("nextBtn").click()}});
 
 renderSetup();
 }
