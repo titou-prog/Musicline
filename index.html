@@ -247,7 +247,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
         <button class="btn bg-white/10 text-left" data-go="periode"><div class="text-lg">🎯 Quelle période ?</div><div class="text-sm font-semibold opacity-75">Range chaque compositeur dans sa période.</div></button>
         <button class="btn bg-white/10 text-left" data-go="croises"><div class="text-lg">🤝 Se sont-ils croisés ?</div><div class="text-sm font-semibold opacity-75">Ont-ils vécu à la même époque ?</div></button>
         <button class="btn bg-white/10 text-left" data-go="frise"><div class="text-lg">🖍️ Frise à colorier</div><div class="text-sm font-semibold opacity-75">Vois la vie d'un compositeur sur la frise : à quelle période appartient-il ?</div></button>
-        <button class="btn bg-white/10 text-left" data-go="oeuvres"><div class="text-lg">🧩 Qui a composé quoi ?</div><div class="text-sm font-semibold opacity-75">Rattache chaque œuvre à son compositeur.</div></button>
+        <button class="btn bg-white/10 text-left" data-go="oeuvres"><div class="text-lg">🧩 Qui a composé quoi ?</div><div class="text-sm font-semibold opacity-75">Deux compositeurs, leurs œuvres mélangées : écoute-les et rends à chacun les siennes.</div></button>
         <button class="btn bg-yellow-300/20 text-left sm:col-span-2" data-go="champion" style="border:2px solid #ffcf4a"><div class="text-lg">🏆 Le Champion</div><div class="text-sm font-semibold opacity-85">Une voix lit une définition : buzze avant la fin ! Seul, à 2 ou 3 sur le même appareil, ou avec plusieurs téléphones.</div></button>
         <button class="btn bg-white/10 text-left" data-go="questions"><div class="text-lg">📝 Quiz d'histoire</div><div class="text-sm font-semibold opacity-75" id="qCount">140 questions sur les compositeurs et les œuvres.</div></button>
       </div>
@@ -1571,22 +1571,27 @@ function friseHTML(items, upto, cur, bands){
 
 // =================== QUI A COMPOSÉ QUOI ? ===================
 const normT = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^(le|la|les|l'|un|une)\s*/,"").replace(/[^a-z0-9]/g,"").slice(0,14);
+// œuvres d'un compositeur, avec de quoi les écouter (vidéo vérifiée des cartes, sinon recherche YouTube)
 function worksOf(m){
   const seen=new Set(), out=[];
-  m.o.concat(CARDS.filter(c=>c.cid===m.id).map(c=>c.t)).forEach(t=>{const k=normT(t); if(!seen.has(k)){seen.add(k); out.push(t);}});
+  CARDS.filter(c=>c.cid===m.id).map(c=>({t:c.t,yt:c.yt||null,q:c.q||m.n+" "+c.t}))
+    .concat(m.o.map(t=>({t,yt:null,q:m.n+" "+t})))
+    .forEach(w=>{const k=normT(w.t); if(!seen.has(k)){seen.add(k); out.push(w);}});
   return out;
 }
+const workURL = w => w.yt ? ytWatch(w.yt) : "https://www.youtube.com/results?search_query="+encodeURIComponent(w.q||w.t);
 function oeuvresRounds(pool,n){
   const ok=pool.filter(m=>worksOf(m).length>=2), rounds=[], used=new Set();
   for(let r=0;r<n;r++){
     let best=null;
     for(let t=0;t<200&&!best;t++){
-      const fresh=ok.filter(m=>!used.has(m.id)), src=fresh.length>=3?fresh:ok;
-      const cs=shuffle(src.slice()).slice(0,3); if(cs.length<3) break;
+      const fresh=ok.filter(m=>!used.has(m.id)), src=fresh.length>=2?fresh:ok;
+      const cs=shuffle(src.slice()).slice(0,2); if(cs.length<2) break;
+      const per=cs.every(m=>worksOf(m).length>=3)?3:2;
       const keys=new Set(), ws=[]; let clash=false;
-      cs.forEach(m=>shuffle(worksOf(m).slice()).slice(0,2).forEach(t=>{const k=normT(t); if(keys.has(k)) clash=true; keys.add(k); ws.push({t,cid:m.id,pl:0,err:0});}));
+      cs.forEach(m=>shuffle(worksOf(m).slice()).slice(0,per).forEach(w=>{const k=normT(w.t); if(keys.has(k)) clash=true; keys.add(k); ws.push({t:w.t,yt:w.yt,q:w.q,cid:m.id,pl:0,err:0});}));
       // un titre ne doit pas appartenir aussi à un autre compositeur de la manche
-      cs.forEach(m=>worksOf(m).forEach(t=>{ if(ws.some(w=>w.cid!==m.id&&normT(w.t)===normT(t))) clash=true; }));
+      cs.forEach(m=>worksOf(m).forEach(x=>{ if(ws.some(w=>w.cid!==m.id&&normT(w.t)===normT(x.t))) clash=true; }));
       if(!clash) best={cs:cs.map(m=>m.id),sh:shuffle(ws)};
     }
     if(!best) break;
@@ -1596,15 +1601,17 @@ function oeuvresRounds(pool,n){
 }
 function oeuvresHTML(){
   const R=Q.items[Q.i];
-  const chips=R.sh.map((w,i)=>w.pl?"":`<button class="opt text-left text-[15px] ${Q.sel===i?"on":""}" data-chip="${i}" style="${Q.sel===i?"border-color:#ffcf4a;background:rgba(255,207,74,.2)":""}">🎵 ${esc(w.t)}</button>`).join("");
+  const ear=w=>`<a class="shrink-0 rounded-lg px-2 py-1 bg-white text-[#c4122f] font-black text-sm" target="_blank" rel="noopener" href="${workURL(w)}" aria-label="Écouter ${esc(w.t)} sur YouTube">▶ Écouter</a>`;
+  const chips=R.sh.map((w,i)=>w.pl?"":`<div class="flex items-stretch gap-1 rounded-xl p-1" style="background:${Q.sel===i?"rgba(255,207,74,.25)":"rgba(255,255,255,.08)"};border:2px solid ${Q.sel===i?"#ffcf4a":"transparent"}">
+      <button class="text-left text-[15px] font-bold px-2 py-1 flex-1" data-chip="${i}">🎵 ${esc(w.t)}</button>${ear(w)}</div>`).join("");
   const boxes=R.cs.map(id=>{const m=COMP[id], c=PERIODS[m.p[0]].c;
-    const placed=R.sh.filter(w=>w.pl&&w.cid===id).map(w=>`<div class="rounded-lg px-2 py-1 mt-1 text-sm font-bold" style="background:${w.err?"#a16207":"#15803d"}">${w.err?"✓ (après erreur) ":"✓ "}${esc(w.t)}</div>`).join("");
-    return `<button class="text-left rounded-2xl p-3 min-h-[110px] w-full flex flex-col justify-start items-stretch" data-box="${id}" style="background:${c}33;border:2px solid ${c}">
-      <div class="title text-xl font-black leading-tight">${esc(m.n)}</div><div class="text-xs opacity-80">${dates(m)} · ${PERIODS[m.p[0]].n}</div>${placed}</button>`;}).join("");
+    const placed=R.sh.filter(w=>w.pl&&w.cid===id).map(w=>`<div class="flex items-center gap-2 rounded-lg px-2 py-1 mt-1 text-sm font-bold" style="background:${w.err?"#a16207":"#15803d"}"><span class="flex-1">${w.err?"✓ (après erreur) ":"✓ "}${esc(w.t)}</span>${ear(w)}</div>`).join("");
+    return `<div role="button" tabindex="0" class="text-left rounded-2xl p-3 min-h-[110px] w-full flex flex-col justify-start items-stretch cursor-pointer" data-box="${id}" style="background:${c}33;border:2px solid ${c}">
+      <div class="title text-xl font-black leading-tight">${esc(m.n)}</div><div class="text-xs opacity-80">${dates(m)} · ${PERIODS[m.p[0]].n}</div>${placed}</div>`;}).join("");
   const left=R.sh.filter(w=>!w.pl).length;
-  return `<p class="opacity-80 text-sm">${left?"Touche une œuvre, puis le compositeur qui l'a écrite.":"Manche terminée !"}</p>
-    <div class="flex flex-wrap gap-2 mt-3">${chips}</div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4" id="qBoxes">${boxes}</div><div id="qFb"></div>`;
+  return `<p class="opacity-80 text-sm">${left?"Touche une œuvre, puis le compositeur qui l'a écrite. ▶ Écouter ouvre le morceau sur YouTube (tu reviens ensuite où tu en étais).":"Manche terminée !"}</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">${chips}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4" id="qBoxes">${boxes}</div><div id="qFb"></div>`;
 }
 function oeuvresDone(){
   const R=Q.items[Q.i], good=R.sh.filter(w=>!w.err).length, last=Q.i>=Q.n-1;
@@ -1616,6 +1623,7 @@ function oeuvresDone(){
 }
 $("qBody").addEventListener("click",e=>{
   if(!Q||Q.mode!=="oeuvres"||Q.done) return;
+  if(e.target.closest("a")) return;
   const ch=e.target.closest("[data-chip]"), bx=e.target.closest("[data-box]");
   if(ch){ Q.sel=+ch.dataset.chip; $("qBody").innerHTML=oeuvresHTML(); return; }
   if(bx&&Q.sel!=null){
