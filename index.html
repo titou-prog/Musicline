@@ -339,6 +339,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
 <div id="nextDock" class="hidden fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 flex justify-center" style="padding-bottom:max(14px,env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(30,6,14,.95) 55%,rgba(30,6,14,0))">
   <button id="dockBtn" class="btn bg-yellow-300 text-[#4a0f1f] w-full max-w-md text-lg shadow-lg"></button>
 </div>
+<!-- Lecteur vidéo intégré : la vidéo se lit dans Musicline, sans quitter la partie -->
+<div id="player" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3" style="background:rgba(10,2,5,.85)" role="dialog" aria-modal="true" aria-labelledby="plTitle">
+  <div class="w-full max-w-3xl">
+    <div class="flex items-center gap-3 mb-2">
+      <div id="plTitle" class="title text-lg font-black flex-1 min-w-0 truncate"></div>
+      <button id="plClose" class="btn bg-white/15 px-4" aria-label="Fermer la vidéo">✕ Fermer</button>
+    </div>
+    <div class="relative w-full rounded-2xl overflow-hidden bg-black" style="padding-top:56.25%"><div id="plFrame" class="absolute inset-0"></div></div>
+    <p class="text-sm opacity-80 mt-2">La vidéo ne se lance pas ? Certaines vidéos refusent d'être lues hors de YouTube : <a id="plOut" class="underline font-bold" target="_blank" rel="noopener" href="#">l'ouvrir sur YouTube</a>.</p>
+  </div>
+</div>
 <div id="info" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3" style="background:rgba(20,4,9,.7)" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="panel w-full max-w-lg p-5 flex gap-4 items-start overflow-y-auto" style="background:#3a0c18;max-height:92vh;-webkit-overflow-scrolling:touch">
     <div id="infoCard" class="hidden sm:block flex-none"></div>
@@ -950,7 +961,7 @@ function anecHTML(c){
 }
 function listenHTML(c){
   if(!c.yt && !c.q) return "";
-  return `<a class="listen mt-3" target="_blank" rel="noopener" href="${c.yt?ytWatch(c.yt):"https://www.youtube.com/results?search_query="+encodeURIComponent(c.q)}">
+  return `<a class="listen mt-3" target="_blank" rel="noopener" ${c.yt?`data-yt="${c.yt}" data-ytt="${esc(c.lt||c.t)}"`:""} href="${c.yt?ytWatch(c.yt):"https://www.youtube.com/results?search_query="+encodeURIComponent(c.q)}">
       <svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="6" fill="#fff"/><path d="M13 6.5l9 5.5-9 5.5z" fill="#ff2d2d"/></svg>
       <span>Écouter : ${esc(c.lt||c.t)}</span></a>
     <a class="inline-block text-sm underline opacity-70 mt-2" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.q)}">Pas la bonne vidéo ? Voir d'autres versions</a>`;
@@ -1601,7 +1612,7 @@ function oeuvresRounds(pool,n){
 }
 function oeuvresHTML(){
   const R=Q.items[Q.i];
-  const ear=w=>`<a class="shrink-0 rounded-lg px-2 py-1 bg-white text-[#c4122f] font-black text-sm" target="_blank" rel="noopener" href="${workURL(w)}" aria-label="Écouter ${esc(w.t)} sur YouTube">▶ Écouter</a>`;
+  const ear=w=>`<a class="shrink-0 rounded-lg px-2 py-1 bg-white text-[#c4122f] font-black text-sm" target="_blank" rel="noopener" ${w.yt?`data-yt="${w.yt}" data-ytt="${esc(w.t)}"`:""} href="${workURL(w)}" aria-label="Écouter ${esc(w.t)}">▶ Écouter</a>`;
   const chips=R.sh.map((w,i)=>w.pl?"":`<div class="flex items-stretch gap-1 rounded-xl p-1" style="background:${Q.sel===i?"rgba(255,207,74,.25)":"rgba(255,255,255,.08)"};border:2px solid ${Q.sel===i?"#ffcf4a":"transparent"}">
       <button class="text-left text-[15px] font-bold px-2 py-1 flex-1" data-chip="${i}">🎵 ${esc(w.t)}</button>${ear(w)}</div>`).join("");
   const boxes=R.cs.map(id=>{const m=COMP[id], c=PERIODS[m.p[0]].c;
@@ -1974,6 +1985,25 @@ document.addEventListener("keydown",e=>{
     if(idx>=0){ e.preventDefault(); buzzFrom(C.S.players[idx].id); }
   } else if(C.role!=="local"&&C.S.state==="reading"&&e.key===" "){ e.preventDefault(); buzzFrom(C.me); }
 });
+
+// ---------- LECTEUR VIDÉO INTÉGRÉ ----------
+// Les vidéos vérifiées (cartes) se lisent dans une fenêtre de Musicline ; les liens de recherche, eux, ouvrent YouTube.
+function openPlayer(id,title){
+  $("plTitle").textContent=title||"";
+  $("plOut").href=ytWatch(id);
+  $("plFrame").innerHTML=`<iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&modestbranding=1" title="${esc(title||"Vidéo")}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe>`;
+  $("player").classList.remove("hidden");
+  $("plClose").focus({preventScroll:true});
+}
+function closePlayer(){ $("plFrame").innerHTML=""; $("player").classList.add("hidden"); }
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a[data-yt]"); if(!a) return;
+  e.preventDefault(); e.stopPropagation(); openPlayer(a.dataset.yt,a.dataset.ytt);
+},true);
+$("plClose").addEventListener("click",closePlayer);
+$("player").addEventListener("click",e=>{ if(e.target.id==="player") closePlayer(); });
+$("plOut").addEventListener("click",()=>setTimeout(closePlayer,300));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("player").classList.contains("hidden")){ e.stopImmediatePropagation(); closePlayer(); } },true);
 
 // ---------- SAUVEGARDE DE LA PARTIE EN COURS ----------
 // Sur iPad, quand on part sur YouTube, iOS ferme parfois Musicline.
