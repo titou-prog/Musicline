@@ -246,6 +246,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
         <button class="btn bg-white/10 text-left" data-go="vies"><div class="text-lg">📜 Frise des vies</div><div class="text-sm font-semibold opacity-75">Qui a vécu en même temps que qui ?</div></button>
         <button class="btn bg-white/10 text-left" data-go="periode"><div class="text-lg">🎯 Quelle période ?</div><div class="text-sm font-semibold opacity-75">Range chaque compositeur dans sa période.</div></button>
         <button class="btn bg-white/10 text-left" data-go="croises"><div class="text-lg">🤝 Se sont-ils croisés ?</div><div class="text-sm font-semibold opacity-75">Ont-ils vécu à la même époque ?</div></button>
+        <button class="btn bg-white/10 text-left" data-go="frise"><div class="text-lg">🖍️ Frise à colorier</div><div class="text-sm font-semibold opacity-75">Vois la vie d'un compositeur sur la frise : à quelle période appartient-il ?</div></button>
+        <button class="btn bg-white/10 text-left" data-go="oeuvres"><div class="text-lg">🧩 Qui a composé quoi ?</div><div class="text-sm font-semibold opacity-75">Rattache chaque œuvre à son compositeur.</div></button>
+        <button class="btn bg-yellow-300/20 text-left sm:col-span-2" data-go="champion" style="border:2px solid #ffcf4a"><div class="text-lg">🏆 Le Champion</div><div class="text-sm font-semibold opacity-85">Une voix lit une définition : buzze avant la fin ! Seul, à 2 ou 3 sur le même appareil, ou avec plusieurs téléphones.</div></button>
         <button class="btn bg-white/10 text-left" data-go="questions"><div class="text-lg">📝 Quiz d'histoire</div><div class="text-sm font-semibold opacity-75" id="qCount">140 questions sur les compositeurs et les œuvres.</div></button>
       </div>
     </div>
@@ -313,6 +316,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
       <div id="qScore" class="flex flex-wrap gap-2 ml-auto"></div>
     </header>
     <div id="qBody" class="panel p-5 mt-4"></div>
+  </div>
+</section>
+
+<!-- ÉCRAN LE CHAMPION -->
+<section id="champ" class="hidden min-h-full px-4 py-4">
+  <div class="max-w-2xl mx-auto">
+    <header class="flex flex-wrap items-center gap-3">
+      <button class="btn bg-white/10 px-3" data-home aria-label="Retour aux réglages">←</button>
+      <h1 class="title text-2xl font-black">🏆 Le Champion</h1>
+      <div id="chHead" class="ml-auto"></div>
+    </header>
+    <div id="chBody" class="panel p-5 mt-4"></div>
+    <button id="chNext" class="hidden" data-ch="next" tabindex="-1"></button>
   </div>
 </section>
 
@@ -807,7 +823,7 @@ function renderSetup(){
   $("avail").textContent = n+" cartes disponibles avec ces réglages.";
   const nc = compPool().length;
   const nq = qPool().length;
-  document.querySelectorAll("[data-go]").forEach(b=>{const off=b.dataset.go==="questions"?nq<4:nc<4; b.disabled=off; b.style.opacity=off?.4:1});
+  document.querySelectorAll("[data-go]").forEach(b=>{const g=b.dataset.go, off=g==="champion"?false:g==="questions"?nq<4:g==="oeuvres"?nc<3:nc<4; b.disabled=off; b.style.opacity=off?.4:1});
   $("qCount").textContent=`${nq} question${nq>1?"s":""} sur les compositeurs et les œuvres des périodes choisies.`;
   $("startBtn").disabled = n<3; $("startBtn").style.opacity = n<3?.4:1;
   store.set("frise-cfg",cfg);
@@ -823,7 +839,7 @@ $("rulesBtn").addEventListener("click",()=>$("rules").classList.toggle("hidden")
 
 // ---------- JEU ----------
 let G = null;
-const SCREENS=["setup","game","end","vies","quiz"];
+const SCREENS=["setup","game","end","vies","quiz","champ"];
 function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));dock(null);window.scrollTo(0,0);if(typeof saveNow==="function")saveNow()}
 // Bouton fixe en bas : il déclenche le bouton « suivant » de l'écran en cours, sans avoir à faire défiler
 let dockTarget=null;
@@ -969,8 +985,8 @@ document.addEventListener("click",e=>{
   if(c) return Signaler.ouvrir({type:"contenu",contexte:`Carte ${c.id} : ${c.t}, ${c.w} (${c.y})`});
   const cb=e.target.closest("[data-comp]"); if(cb) return openComp(cb.dataset.comp);
   const cm=e.target.closest("[data-carte-compo]"); if(cm) return Signaler.ouvrir({type:"contenu",contexte:`Compositeur : ${COMP[cm.dataset.carteCompo].n} (${dates(COMP[cm.dataset.carteCompo])})`});
-  const go=e.target.closest("[data-go]"); if(go&&!go.disabled) return go.dataset.go==="vies"?openVies():startQuiz(go.dataset.go);
-  if(e.target.closest("[data-home]")){hideInfo();Q=null;show("setup");renderSetup();}
+  const go=e.target.closest("[data-go]"); if(go&&!go.disabled) return go.dataset.go==="vies"?openVies():go.dataset.go==="champion"?openChamp():startQuiz(go.dataset.go);
+  if(e.target.closest("[data-home]")){hideInfo();Q=null;if(typeof champStop==="function")champStop();show("setup");renderSetup();}
 });
 function showInfo(id){
   const c = G && G.line.find(x=>x.id===id); if(!c) return;
@@ -1215,14 +1231,17 @@ const QUESTIONS = [
 {p:"CO",q:"Quel type de piano John Cage utilisait-il, en glissant vis et gommes entre les cordes ?",o:["Le piano préparé","Le piano droit","Le piano à queue","Le piano électrique"],e:"Le piano sonne alors comme un ensemble de percussions."},
 {p:"CO",q:"Que signifie Spiegel im Spiegel, le titre d'une œuvre d'Arvo Pärt ?",o:["Miroir dans le miroir","Le son du son","Le temps du temps","La vie de la vie"],e:"Un titre en allemand pour une pièce très calme (1978), écrite pour violon et piano."},
 ];
-const QTITLE={periode:"Quelle période ?",croises:"Se sont-ils croisés ?",questions:"Quiz d'histoire de la musique"};
+const QTITLE={periode:"Quelle période ?",croises:"Se sont-ils croisés ?",questions:"Quiz d'histoire de la musique",frise:"Frise à colorier",oeuvres:"Qui a composé quoi ?"};
 let Q=null;
 const qPool=()=>QUESTIONS.filter(x=>cfg.periods.includes(x.p));
 const pick = a => a[Math.floor(Math.random()*a.length)];
 function startQuiz(mode){
   hideInfo();
-  const pool=mode==="questions"?qPool():compPool(); if(pool.length<4) return;
+  const pool=mode==="questions"?qPool():compPool(); if(pool.length<(mode==="oeuvres"?3:4)) return;
   Q={mode, n:10, i:0, score:0, streak:0, best:0, items:[]};
+  if(mode==="oeuvres"){ Q.items=oeuvresRounds(pool,5); if(!Q.items.length) return; }
+  else if(mode==="frise") Q.items=shuffle(pool.slice()).slice(0,Q.n);
+  else
   if(mode==="questions") Q.items=shuffle(pool.slice()).slice(0,Q.n).map(x=>({...x,sh:shuffle(x.o.map((t,i)=>({t,ok:i===0})))}));
   else if(mode==="periode") Q.items=shuffle(pool.slice()).slice(0,Q.n);
   else { const used=new Set(); for(let k=0;k<Q.n;k++){const it=pairFor(pool,k%2===0,used); if(it) Q.items.push(it);} shuffle(Q.items); }
@@ -1247,6 +1266,20 @@ function qScore(){
 }
 function askQ(){
   Q.done=false; Q.ans=null; qScore(); saveNow();
+  if(Q.mode==="oeuvres"){
+    Q.sel=null; $("qBody").innerHTML=oeuvresHTML();
+    if(Q.items[Q.i].sh.every(w=>w.pl)) oeuvresDone();
+    return;
+  }
+  if(Q.mode==="frise"){
+    const m=Q.items[Q.i];
+    $("qBody").innerHTML=`<p class="opacity-75 text-sm">Regarde sa vie sur la frise : à quelle période appartient ${m.f?"cette compositrice":"ce compositeur"} ?</p>
+      <div class="title text-3xl font-black mt-1">${esc(m.n)}</div><p class="opacity-80">${dates(m)}${m.d==null?" (toujours en vie)":""} · ${m.f?"compositrice":"compositeur"} ${esc(natOf(m))}</p>
+      <div id="qFrise">${friseHTML(Q.items,Q.i,m,[])}</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">${Object.keys(PERIODS).map(k=>`<button class="btn text-white" data-ans="${k}" style="background:${PERIODS[k].c}">${PERIODS[k].n}</button>`).join("")}</div>
+      <div id="qFb"></div>`;
+    return;
+  }
   if(Q.mode==="questions"){
     const x=Q.items[Q.i], P=PERIODS[x.p];
     $("qBody").innerHTML=`<span class="chip" style="background:${P.c}">${P.n}</span>
@@ -1286,10 +1319,12 @@ $("qBody").addEventListener("click",e=>{
     msg=`<p class="mt-1">Réponse : <b>${esc(good.t)}</b></p><p class="mt-2 opacity-90">${esc(x.e)}</p>`;
     const txt=x.q+" "+good.t;
     ids=COMPOSERS.filter(m=>txt.includes(m.n)||(m.s.length>3&&new RegExp("(^|[^\\p{L}])"+m.s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^\\p{L}])","u").test(txt))).slice(0,3);
-  } else if(Q.mode==="periode"){
+  } else if(Q.mode==="periode"||Q.mode==="frise"){
     const m=Q.items[Q.i]; ok=m.p.includes(b.dataset.ans);
+    if(Q.mode==="frise") $("qFrise").innerHTML=friseHTML(Q.items,Q.i+1,null,m.p);
     $("qBody").querySelectorAll("[data-ans]").forEach(x=>{x.disabled=true; x.style.opacity=m.p.includes(x.dataset.ans)?1:.3; if(m.p.includes(x.dataset.ans)) x.style.outline="3px solid #ffcf4a";});
     msg=`<p class="mt-1"><b>${esc(m.n)}</b> · ${dates(m)}${m.d==null?" (toujours en vie)":""} · <b>${periodNames(m)}</b></p>
+      ${Q.mode==="frise"?`<p class="text-sm mt-1 opacity-85">${m.p.map(k=>PERIODS[k].n+" : "+SPAN[k]).join(" · ")}</p>`:""}
       ${m.p.length>1?`<p class="text-sm text-yellow-200 mt-1">Compositeur charnière : les deux périodes sont acceptées.</p>`:""}<p class="mt-2 opacity-90">${esc(m.x)}</p>`;
   } else {
     const [a,c]=Q.items[Q.i], ov=overlapYears(a,c); ok=(ov>0)===(b.dataset.ans==="oui");
@@ -1302,7 +1337,7 @@ $("qBody").addEventListener("click",e=>{
   if(ok){Q.score++;Q.streak++;Q.best=Math.max(Q.best,Q.streak);} else Q.streak=0;
   qScore();
   const last=Q.i>=Q.n-1;
-  if(!ids) ids=Q.mode==="periode"?[Q.items[Q.i]]:Q.items[Q.i];
+  if(!ids) ids=(Q.mode==="periode"||Q.mode==="frise")?[Q.items[Q.i]]:Q.items[Q.i];
   $("qFb").innerHTML=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.25)"><div class="title text-2xl font-black ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo !":"Raté…"}</div>${msg}
     <div class="flex flex-wrap gap-2 mt-3">${ids.map(m=>`<button class="opt text-sm" data-comp="${m.id}">👤 Fiche de ${esc(m.s)}</button>`).join("")}</div>
     <button id="qNext" class="hidden" tabindex="-1">${last?"Voir le résultat":"Question suivante →"}</button></div>`;
@@ -1319,10 +1354,11 @@ function endQuiz(){
   const key="frise-record-"+Q.mode, rec=store.get(key,0), best=Q.score>rec;
   if(best) store.set(key,Q.score);
   Q.i=Q.n; qScore(); clearSave("quiz");
-  $("qBody").innerHTML=`<div class="text-center"><div class="title text-4xl font-black">${Q.score===Q.n?"Parfait !":Q.score>=Q.n*.7?"Très bien !":"Terminé !"}</div>
-    <p class="mt-2 text-lg"><b class="text-4xl text-yellow-300">${Q.score}</b> bonne(s) réponse(s) sur ${Q.n}</p><p class="opacity-80">Meilleure série : ${Q.best}</p>
+  const tot=Q.mode==="oeuvres"?Q.items.reduce((a,r)=>a+r.sh.length,0):Q.n;
+  $("qBody").innerHTML=`<div class="text-center"><div class="title text-4xl font-black">${Q.score===tot?"Parfait !":Q.score>=tot*.7?"Très bien !":"Terminé !"}</div>
+    <p class="mt-2 text-lg"><b class="text-4xl text-yellow-300">${Q.score}</b> bonne(s) réponse(s)${Q.mode==="oeuvres"?" du premier coup":""} sur ${tot}</p><p class="opacity-80">Meilleure série : ${Q.best}</p>
     <p class="mt-1 ${best?"text-yellow-200 font-extrabold":"opacity-70"}">${best?"Nouveau record !":"Record : "+rec}</p>
-    <div class="flex flex-wrap justify-center gap-3 mt-5"><button id="qAgain" class="btn bg-yellow-300 text-[#4a0f1f]">Rejouer</button><button class="btn bg-white/10" data-home>Réglages</button><button class="btn bg-white/10" data-go="vies">📜 Frise des vies</button></div></div>`;
+    <div class="flex flex-wrap justify-center gap-3 mt-5"><button id="qAgain" class="btn bg-yellow-300 text-[#4a0f1f]">Rejouer</button><button class="btn bg-white/10" data-home>Réglages</button><button class="btn bg-white/10" data-go="vies">📜 Frise des vies</button></div>${Q.mode==="frise"?`<div class="text-left">${friseHTML(Q.items,Q.items.length,null,Object.keys(PERIODS))}</div>`:""}</div>`;
 }
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("quiz").classList.contains("hidden")&&$("qNext")&&document.activeElement.tagName!=="INPUT"){e.preventDefault();$("qNext").click();}});
 
@@ -1429,6 +1465,439 @@ function endDrag(){
 document.addEventListener("pointerup",endDrag);
 document.addEventListener("pointercancel",endDrag);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("game").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT"){e.preventDefault();$("nextBtn").click()}});
+
+// « Le Champion » : chaque définition va du plus vague au plus précis. a = réponse, k = catégorie
+const CHAMP = [
+// ---------- COMPOSITEURS ----------
+{k:"compositeur",a:"Jean-Sébastien Bach",t:"Je suis né en 1685 en Thuringe, dans une famille de musiciens. Organiste, j'ai été pendant vingt-sept ans cantor à Leipzig, où j'ai écrit des centaines de cantates. Mes Passions et mon Art de la fugue font de moi le maître du contrepoint."},
+{k:"compositeur",a:"Antonio Vivaldi",t:"Je suis né à Venise en 1678. J'étais prêtre, et la couleur de mes cheveux m'a valu le surnom de prêtre roux. J'ai enseigné la musique aux orphelines de l'Ospedale della Pietà. J'ai écrit environ cinq cents concertos, dont quatre consacrés aux saisons."},
+{k:"compositeur",a:"Wolfgang Amadeus Mozart",t:"Enfant prodige né à Salzbourg, j'ai parcouru les cours d'Europe avec ma sœur dès l'âge de six ans. J'ai écrit plus de six cents œuvres, dont Don Giovanni et La Flûte enchantée. Je suis mort à trente-cinq ans, en laissant un Requiem inachevé."},
+{k:"compositeur",a:"Ludwig van Beethoven",t:"Je suis né à Bonn en 1770, puis je me suis installé à Vienne, où j'ai pris des leçons avec Haydn. Devenu sourd peu à peu, j'ai continué à composer. Ma neuvième et dernière symphonie se termine par l'Hymne à la joie."},
+{k:"compositeur",a:"Frédéric Chopin",t:"Je suis né près de Varsovie en 1810, et j'ai quitté mon pays à vingt ans pour ne jamais y revenir. À Paris, j'ai donné peu de concerts mais beaucoup de leçons. Presque toute ma musique est écrite pour le piano : nocturnes, mazurkas et polonaises."},
+{k:"compositeur",a:"Claude Debussy",t:"Je suis né à Saint-Germain-en-Laye en 1862 et j'ai remporté le prix de Rome. On m'a rangé parmi les impressionnistes, une étiquette que je refusais. J'ai composé La Mer, Clair de lune et le Prélude à l'après-midi d'un faune."},
+{k:"compositeur",a:"Maurice Ravel",t:"Je suis né en 1875 à Ciboure, au Pays basque. Mes échecs répétés au prix de Rome ont fait scandale. Grand orchestrateur, j'ai orchestré les Tableaux d'une exposition de Moussorgski. Mon œuvre la plus célèbre répète le même thème en un long crescendo."},
+{k:"compositeur",a:"Joseph Haydn",t:"Pendant près de trente ans, j'ai été au service des princes Esterházy. J'ai écrit cent quatre symphonies, et l'on me surnomme le père du quatuor à cordes. Dans l'une de mes symphonies, un coup de timbales réveille brusquement l'auditeur."},
+{k:"compositeur",a:"Jean-Baptiste Lully",t:"Je suis né à Florence en 1632 et je suis arrivé en France à quatorze ans. Je suis devenu surintendant de la musique de Louis XIV et j'ai travaillé avec Molière. Je suis mort d'une blessure au pied, que je m'étais faite avec mon bâton de direction."},
+{k:"compositeur",a:"Hildegarde de Bingen",t:"Je suis née en 1098 en Rhénanie, et j'ai été confiée enfant à un monastère dont je suis devenue l'abbesse. J'ai écrit sur mes visions, sur la médecine et sur les plantes. Je suis l'une des premières compositrices dont on connaisse le nom."},
+{k:"compositeur",a:"Richard Wagner",t:"Je suis né à Leipzig en 1813. J'écrivais moi-même les livrets de mes opéras, et j'ai fait construire mon propre théâtre à Bayreuth. Ma Tétralogie, L'Anneau du Nibelung, dure environ quinze heures."},
+{k:"compositeur",a:"Igor Stravinsky",t:"Je suis né en Russie en 1882 et j'ai été l'élève de Rimski-Korsakov. J'ai écrit pour les Ballets russes de Diaghilev L'Oiseau de feu et Petrouchka. En 1913, mon Sacre du printemps a déclenché un scandale à Paris."},
+{k:"compositeur",a:"Giuseppe Verdi",t:"Je suis né en 1813 près de Busseto, et le conservatoire de Milan a refusé de m'admettre. Le chœur des esclaves de mon opéra Nabucco est devenu un chant patriotique italien. J'ai aussi composé La Traviata, Rigoletto et Aïda."},
+{k:"compositeur",a:"Piotr Ilitch Tchaïkovski",t:"Je suis né en Russie en 1840 et j'ai d'abord travaillé au ministère de la Justice. Une riche veuve, Nadejda von Meck, m'a soutenu pendant treize ans, à condition que nous ne nous rencontrions jamais. Mes ballets sont Le Lac des cygnes, La Belle au bois dormant et Casse-Noisette."},
+{k:"compositeur",a:"Erik Satie",t:"Je suis né à Honfleur en 1866 et j'ai été pianiste de cabaret à Montmartre. J'aimais les titres étranges, comme Trois morceaux en forme de poire. Mes trois Gymnopédies sont mes pièces pour piano les plus connues."},
+{k:"compositeur",a:"George Gershwin",t:"Je suis né à Brooklyn en 1898, et j'ai commencé comme pianiste chez un éditeur de chansons. J'ai mêlé le jazz et la musique classique, et j'ai composé l'opéra Porgy and Bess. Ma Rhapsody in Blue commence par un glissando de clarinette."},
+{k:"compositeur",a:"Olivier Messiaen",t:"Je suis né à Avignon en 1908, et j'ai été organiste de l'église de la Trinité, à Paris, pendant plus de soixante ans. Passionné d'ornithologie, j'ai noté des centaines de chants d'oiseaux. Prisonnier de guerre, j'ai composé le Quatuor pour la fin du Temps."},
+{k:"compositeur",a:"Arvo Pärt",t:"Je suis né en Estonie en 1935. J'ai d'abord écrit de la musique sérielle, puis je me suis tu pendant plusieurs années. J'ai alors inventé le style tintinnabuli, inspiré du son des cloches. On me doit Spiegel im Spiegel et Für Alina."},
+{k:"compositeur",a:"John Williams",t:"Je suis né à New York en 1932, et j'ai été pianiste de jazz avant de composer pour le cinéma. J'ai accompagné Steven Spielberg sur presque tous ses films. On me doit les musiques des Dents de la mer, de Star Wars et d'Indiana Jones."},
+{k:"compositeur",a:"Georg Friedrich Haendel",t:"Je suis né en Allemagne en 1685, la même année que Bach. J'ai fait carrière à Londres, où je suis devenu sujet britannique. J'y ai écrit des opéras italiens, puis des oratorios en anglais, dont Le Messie et son célèbre Hallelujah."},
+{k:"compositeur",a:"Claudio Monteverdi",t:"Je suis né à Crémone en 1567, et j'ai été maître de chapelle à la basilique Saint-Marc de Venise. J'ai publié huit livres de madrigaux. Mon Orfeo, créé à Mantoue en 1607, est l'un des tout premiers opéras."},
+{k:"compositeur",a:"Camille Saint-Saëns",t:"Je suis né à Paris en 1835, et j'ai été un enfant prodige du piano. J'ai été organiste de l'église de la Madeleine pendant vingt ans. J'ai interdit qu'on publie de mon vivant mon Carnaval des animaux, sauf Le Cygne."},
+// ---------- ŒUVRES ----------
+{k:"œuvre",a:"Les Quatre Saisons",t:"Je suis un ensemble de quatre concertos pour violon publiés en 1725. Chacun est accompagné d'un poème qui décrit ce que la musique imite : chants d'oiseaux, orage, chien qui aboie ou glace. Mon compositeur est un prêtre vénitien."},
+{k:"œuvre",a:"Le Boléro",t:"Je suis une œuvre pour orchestre créée en 1928 pour la danseuse Ida Rubinstein. Une caisse claire joue le même rythme du début à la fin. Le même thème passe d'un instrument à l'autre, en un immense crescendo."},
+{k:"œuvre",a:"Le Sacre du printemps",t:"Je suis un ballet créé à Paris en 1913 par les Ballets russes. Je mets en scène des rites païens de la Russie ancienne, jusqu'au sacrifice d'une jeune fille. Ma première au théâtre des Champs-Élysées a déclenché un scandale."},
+{k:"œuvre",a:"Pierre et le Loup",t:"Je suis un conte musical écrit en 1936 pour faire découvrir les instruments aux enfants. Un narrateur raconte l'histoire. La flûte joue l'oiseau, le hautbois le canard et trois cors le loup."},
+{k:"œuvre",a:"La Flûte enchantée",t:"Je suis un opéra en allemand créé à Vienne en 1791, quelques semaines avant la mort de mon compositeur. On y croise le prince Tamino et l'oiseleur Papageno. La Reine de la nuit y chante un air aux notes très aiguës."},
+{k:"œuvre",a:"Le Carnaval des animaux",t:"Je suis une fantaisie zoologique en quatorze tableaux, écrite en 1886. Mon compositeur a interdit qu'on me publie de son vivant, sauf l'un de mes mouvements, Le Cygne. On y entend des lions, des poules, des tortues et même des pianistes."},
+{k:"œuvre",a:"La 9e symphonie de Beethoven",t:"Je suis une symphonie créée à Vienne en 1824, alors que mon compositeur était presque totalement sourd. Je suis l'une des premières grandes symphonies où un chœur chante, sur un poème de Schiller. Ma mélodie la plus célèbre est devenue l'hymne européen."},
+{k:"œuvre",a:"Casse-Noisette",t:"Je suis un ballet créé à Saint-Pétersbourg en 1892, d'après un conte d'Hoffmann. La nuit de Noël, les jouets d'une petite fille s'animent. Dans ma Danse de la fée Dragée, on entend le célesta."},
+{k:"œuvre",a:"Le Messie",t:"Je suis un oratorio en anglais créé à Dublin en 1742. Je raconte la vie du Christ, de la prophétie à la résurrection. À Londres, le public a pris l'habitude de se lever pendant mon chœur Hallelujah."},
+{k:"œuvre",a:"Rhapsody in Blue",t:"Je suis une œuvre pour piano et orchestre de jazz créée à New York en 1924. J'ai été écrite en quelques semaines, puis orchestrée par Ferde Grofé. Je commence par un célèbre glissando de clarinette."},
+{k:"œuvre",a:"La Symphonie du Nouveau Monde",t:"Je suis une symphonie créée à New York en 1893. Mon compositeur, venu de Bohême, dirigeait alors un conservatoire américain. Je suis sa neuvième et dernière symphonie."},
+{k:"œuvre",a:"L'Orfeo",t:"Je suis l'un des tout premiers opéras, créé à Mantoue en 1607. Je commence par une toccata jouée par les cuivres. Je raconte l'histoire d'un musicien qui descend aux Enfers pour chercher son épouse, Eurydice."},
+{k:"œuvre",a:"4'33\"",t:"Je suis une pièce créée en 1952 par le pianiste David Tudor. Pendant mes trois mouvements, mon interprète ne joue aucune note. Ma musique, ce sont les bruits de la salle. Mon titre est ma durée."},
+{k:"œuvre",a:"Carmen",t:"Je suis un opéra-comique créé à Paris en 1875, d'abord mal accueilli. Mon héroïne est une bohémienne de Séville qui travaille dans une manufacture de tabac. On y chante la Habanera, L'amour est un oiseau rebelle."},
+{k:"œuvre",a:"La Mer",t:"Je suis une œuvre pour orchestre en trois esquisses symphoniques, créée en 1905. Mon premier mouvement s'intitule De l'aube à midi sur la mer. La couverture de ma partition reproduit La Grande Vague, une estampe d'Hokusai."},
+{k:"œuvre",a:"Le Requiem de Mozart",t:"Je suis une messe des morts commandée anonymement en 1791. Mon compositeur est mort avant de m'avoir terminée. Son élève Süssmayr a complété ma partition."},
+// ---------- FORMES ----------
+{k:"forme",a:"La fugue",t:"Je suis une forme d'écriture où plusieurs voix entrent l'une après l'autre. Chacune reprend le même thème, appelé sujet, à une hauteur différente. Bach en a écrit des dizaines dans Le Clavier bien tempéré."},
+{k:"forme",a:"Le concerto",t:"Je suis une œuvre où un soliste dialogue avec l'orchestre. J'ai le plus souvent trois mouvements : vif, lent, vif. Vers la fin d'un mouvement, le soliste joue parfois seul un passage virtuose, la cadence."},
+{k:"forme",a:"La symphonie",t:"Je suis une grande œuvre pour orchestre, le plus souvent en quatre mouvements. Haydn m'a donné ma forme classique. Mozart en a écrit quarante et une et Beethoven neuf."},
+{k:"forme",a:"L'opéra",t:"Je suis un spectacle où une histoire est chantée, avec un orchestre, des décors et des costumes. Je suis né en Italie vers 1600. Mes chanteurs y interprètent des airs appelés arias."},
+{k:"forme",a:"Le canon",t:"Je suis une forme où toutes les voix chantent exactement la même mélodie, en entrant l'une après l'autre. Frère Jacques en est un exemple bien connu. Pachelbel m'a donné un nom célèbre."},
+{k:"forme",a:"Le lied",t:"Je suis une chanson pour voix et piano, écrite sur un poème en allemand. Schubert en a composé plus de six cents. Mon nom signifie simplement chanson en allemand."},
+{k:"forme",a:"L'oratorio",t:"Je suis une grande œuvre pour solistes, chœur et orchestre, sur un sujet le plus souvent religieux. Je ressemble à un opéra, mais sans décors, sans costumes et sans mise en scène. Le Messie de Haendel est mon exemple le plus célèbre."},
+{k:"forme",a:"Le quatuor à cordes",t:"Je suis à la fois un ensemble et un genre de musique de chambre. Je réunis deux violons, un alto et un violoncelle. Haydn est considéré comme mon père."},
+{k:"forme",a:"Le rondo",t:"Je suis une forme où un refrain revient plusieurs fois, séparé par des couplets différents. On me représente par les lettres A B A C A. Je termine souvent les sonates et les concertos de l'époque classique."},
+{k:"forme",a:"Le thème et variations",t:"Je suis une forme où une mélodie est d'abord présentée simplement, puis transformée plusieurs fois. On peut changer son rythme, ses harmonies ou son caractère. Mozart en a écrit douze sur Ah, vous dirai-je, maman."},
+{k:"forme",a:"La messe",t:"Je suis une œuvre religieuse qui met en musique les textes chantés pendant l'office catholique. Je comprends le Kyrie, le Gloria, le Credo, le Sanctus et l'Agnus Dei. Guillaume de Machaut m'a consacré la plus ancienne version polyphonique complète écrite par un seul compositeur."},
+{k:"forme",a:"Le poème symphonique",t:"Je suis une pièce pour orchestre en un seul mouvement, inspirée d'un poème, d'un tableau ou d'une légende. Liszt m'a donné mon nom. La Moldau de Smetana, qui suit le cours d'une rivière, en est un exemple célèbre."},
+{k:"forme",a:"La sonate",t:"Je suis une œuvre en plusieurs mouvements, pour un instrument seul ou pour un instrument et piano. Mon nom vient de l'italien suonare, qui veut dire jouer. Beethoven en a écrit trente-deux pour le piano."},
+{k:"forme",a:"La suite",t:"Je suis une succession de danses dans la même tonalité, typique de l'époque baroque. J'enchaîne souvent allemande, courante, sarabande et gigue. Bach en a écrit six pour violoncelle seul."},
+{k:"forme",a:"Le madrigal",t:"Je suis une forme vocale profane de la Renaissance, écrite le plus souvent sur un poème italien. Mes voix illustrent les mots du texte, comme un soupir ou une montée vers le ciel. Monteverdi et Gesualdo m'ont porté à mon sommet."},
+// ---------- STYLES ET COURANTS ----------
+{k:"style",a:"Le chant grégorien",t:"Je suis le chant liturgique de l'Église catholique, en latin. Je suis monodique : tous chantent la même mélodie, sans accompagnement. Mon nom fait référence à un pape du sixième siècle."},
+{k:"style",a:"Le minimalisme",t:"Je suis un courant né aux États-Unis dans les années 1960. J'utilise de courts motifs répétés qui se transforment très lentement. Steve Reich et Philip Glass sont mes représentants les plus connus."},
+{k:"style",a:"L'impressionnisme",t:"Mon nom vient de la peinture de Claude Monet. En musique, on me rattache à des œuvres qui suggèrent des couleurs, des reflets et des atmosphères. Debussy refusait pourtant cette étiquette."},
+{k:"style",a:"Le jazz",t:"Je suis né aux États-Unis au début du vingtième siècle, notamment à La Nouvelle-Orléans, dans la communauté afro-américaine. L'improvisation et le swing sont au cœur de ma musique. Louis Armstrong et Duke Ellington m'ont rendu célèbre."},
+{k:"style",a:"La musique concrète",t:"Je suis née à Paris en 1948, dans un studio de la radio. On compose avec des sons enregistrés, comme des trains, des portes ou des voix, transformés en studio. Pierre Schaeffer est mon inventeur."},
+{k:"style",a:"Le dodécaphonisme",t:"Je suis une méthode de composition mise au point à Vienne au début des années 1920. Les douze notes de la gamme chromatique y sont rangées dans une série, sans qu'aucune ne domine. Arnold Schoenberg est mon inventeur."},
+{k:"style",a:"Le romantisme",t:"Je suis un mouvement artistique du dix-neuvième siècle qui met l'émotion, la nature et le rêve au premier plan. En musique, l'orchestre grandit et les virtuoses deviennent des vedettes. Chopin, Liszt et Schumann sont parmi mes grandes figures."},
+{k:"style",a:"Le blues",t:"Je suis né dans le sud des États-Unis à la fin du dix-neuvième siècle. Je repose souvent sur une grille de douze mesures et sur des notes dites bleues. Mes chansons parlent souvent de tristesse et des difficultés de la vie."},
+{k:"style",a:"Le rock'n'roll",t:"Je suis né aux États-Unis au milieu des années 1950, du mélange du rhythm and blues et de la country. La guitare électrique est mon instrument roi. Elvis Presley et Chuck Berry m'ont rendu célèbre."},
+{k:"style",a:"Le hip-hop",t:"Je suis né dans le Bronx, à New York, dans les années 1970. Des DJ y passaient en boucle les passages rythmiques des disques. Mon chanteur, le MC, scande des paroles en rythme : c'est le rap."},
+{k:"style",a:"Le baroque",t:"Mon nom viendrait d'un mot portugais qui désigne une perle de forme irrégulière. Je couvre environ les années 1600 à 1750. La basse continue et l'opéra naissent avec moi."},
+{k:"style",a:"L'école de Notre-Dame",t:"Nous sommes des chantres et compositeurs actifs à Paris vers l'an 1200. Nous avons développé l'organum, en ajoutant des voix au chant grégorien. Léonin et Pérotin sont nos maîtres."},
+{k:"style",a:"Le reggae",t:"Je suis né en Jamaïque à la fin des années 1960. Ma guitare joue souvent sur les contretemps. Bob Marley m'a fait connaître dans le monde entier."},
+{k:"style",a:"Le gospel",t:"Je suis un chant religieux né dans les églises afro-américaines. Je mêle chœur, soliste, claquements de mains et réponses entre les chanteurs. Mahalia Jackson a été l'une de mes plus grandes voix."},
+];
+const CHAMP_CAT = {"compositeur":"Compositeur ou compositrice","œuvre":"Œuvre","forme":"Forme musicale","style":"Style ou courant"};
+
+// =================== FRISE À COLORIER (périodes sur la frise des vies) ===================
+const BOUNDS={MA:[1000,1400],RE:[1400,1600],BA:[1600,1750],CL:[1750,1820],RO:[1820,1900],MO:[1900,1950],CO:[1950,NOW+5]};
+// items : compositeurs ; upto : nombre déjà colorés ; cur : compositeur en cours (barre grise) ; bands : périodes dont on montre la bande
+function friseHTML(items, upto, cur, bands){
+  const all=items.slice(0,upto).concat(cur?[cur]:[]);
+  const lo=Math.floor((Math.min(...items.map(m=>m.b))-30)/100)*100, hi=NOW+5;
+  const P=y=>((Math.max(lo,Math.min(hi,y))-lo)/(hi-lo)*100).toFixed(2)+"%";
+  const W=(a,b)=>`calc(${P(b)} - ${P(a)})`;
+  const rowH=28, H=24+all.length*rowH+6;
+  let h="";
+  (bands||[]).forEach(k=>{const [a,b]=BOUNDS[k]; if(b<=lo) return; const c=PERIODS[k].c;
+    h+=`<div class="absolute top-0" style="left:${P(a)};width:${W(Math.max(a,lo),b)};height:${H}px;background:${c}2e;border-left:2px solid ${c};border-right:2px solid ${c}"></div>
+      <div class="absolute text-[11px] font-extrabold uppercase" style="left:${P(Math.max(a,lo))};top:2px;padding-left:4px;color:${c};filter:brightness(1.6)">${PERIODS[k].n}</div>`;});
+  for(let y=Math.ceil(lo/50)*50;y<=hi;y+=50){
+    h+=`<div class="absolute" style="left:${P(y)};top:16px;height:${H-16}px;border-left:1px ${y%100?"dotted":"solid"} rgba(255,255,255,${y%100?.1:.2})"></div>`;
+    if(y%100===0 && (y-lo)%200===0) h+=`<div class="absolute text-[11px] opacity-70 font-bold" style="left:${P(y)};top:${H-14}px;padding-left:3px">${y}</div>`;
+  }
+  all.forEach((m,i)=>{
+    const isCur=cur&&m===cur, c=isCur?"#8b8b9a":PERIODS[m.p[0]].c;
+    const bg=isCur?`repeating-linear-gradient(45deg,#8b8b9a,#8b8b9a 6px,#6f6f80 6px,#6f6f80 12px)`:(m.d==null?`linear-gradient(90deg,${c} 60%,${c}00)`:c);
+    const left=P(m.b), late=(m.b-lo)/(hi-lo)>.72;
+    h+=`<div class="absolute rounded-md" style="left:${left};width:${W(m.b,fin(m))};min-width:6px;top:${18+i*rowH}px;height:${rowH-6}px;background:${bg};${isCur?"outline:3px solid #ffcf4a;":""}"></div>
+      <div class="absolute text-[12.5px] font-extrabold whitespace-nowrap leading-[22px]" style="${late?`right:calc(100% - ${P(m.b)});padding-right:6px;`:`left:${left};padding-left:6px;`}top:${18+i*rowH}px;text-shadow:0 1px 2px rgba(0,0,0,.7)">${esc(m.s)} <span class="opacity-75 font-semibold">${m.b}–${m.d==null?"":m.d}</span></div>`;
+  });
+  return `<div class="relative mt-3 rounded-xl overflow-hidden" style="height:${H}px;background:rgba(0,0,0,.25)">${h}</div>`;
+}
+
+// =================== QUI A COMPOSÉ QUOI ? ===================
+const normT = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^(le|la|les|l'|un|une)\s*/,"").replace(/[^a-z0-9]/g,"").slice(0,14);
+function worksOf(m){
+  const seen=new Set(), out=[];
+  m.o.concat(CARDS.filter(c=>c.cid===m.id).map(c=>c.t)).forEach(t=>{const k=normT(t); if(!seen.has(k)){seen.add(k); out.push(t);}});
+  return out;
+}
+function oeuvresRounds(pool,n){
+  const ok=pool.filter(m=>worksOf(m).length>=2), rounds=[], used=new Set();
+  for(let r=0;r<n;r++){
+    let best=null;
+    for(let t=0;t<200&&!best;t++){
+      const fresh=ok.filter(m=>!used.has(m.id)), src=fresh.length>=3?fresh:ok;
+      const cs=shuffle(src.slice()).slice(0,3); if(cs.length<3) break;
+      const keys=new Set(), ws=[]; let clash=false;
+      cs.forEach(m=>shuffle(worksOf(m).slice()).slice(0,2).forEach(t=>{const k=normT(t); if(keys.has(k)) clash=true; keys.add(k); ws.push({t,cid:m.id,pl:0,err:0});}));
+      // un titre ne doit pas appartenir aussi à un autre compositeur de la manche
+      cs.forEach(m=>worksOf(m).forEach(t=>{ if(ws.some(w=>w.cid!==m.id&&normT(w.t)===normT(t))) clash=true; }));
+      if(!clash) best={cs:cs.map(m=>m.id),sh:shuffle(ws)};
+    }
+    if(!best) break;
+    best.cs.forEach(id=>used.add(id)); rounds.push(best);
+  }
+  return rounds;
+}
+function oeuvresHTML(){
+  const R=Q.items[Q.i];
+  const chips=R.sh.map((w,i)=>w.pl?"":`<button class="opt text-left text-[15px] ${Q.sel===i?"on":""}" data-chip="${i}" style="${Q.sel===i?"border-color:#ffcf4a;background:rgba(255,207,74,.2)":""}">🎵 ${esc(w.t)}</button>`).join("");
+  const boxes=R.cs.map(id=>{const m=COMP[id], c=PERIODS[m.p[0]].c;
+    const placed=R.sh.filter(w=>w.pl&&w.cid===id).map(w=>`<div class="rounded-lg px-2 py-1 mt-1 text-sm font-bold" style="background:${w.err?"#a16207":"#15803d"}">${w.err?"✓ (après erreur) ":"✓ "}${esc(w.t)}</div>`).join("");
+    return `<button class="text-left rounded-2xl p-3 min-h-[110px] w-full flex flex-col justify-start items-stretch" data-box="${id}" style="background:${c}33;border:2px solid ${c}">
+      <div class="title text-xl font-black leading-tight">${esc(m.n)}</div><div class="text-xs opacity-80">${dates(m)} · ${PERIODS[m.p[0]].n}</div>${placed}</button>`;}).join("");
+  const left=R.sh.filter(w=>!w.pl).length;
+  return `<p class="opacity-80 text-sm">${left?"Touche une œuvre, puis le compositeur qui l'a écrite.":"Manche terminée !"}</p>
+    <div class="flex flex-wrap gap-2 mt-3">${chips}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4" id="qBoxes">${boxes}</div><div id="qFb"></div>`;
+}
+function oeuvresDone(){
+  const R=Q.items[Q.i], good=R.sh.filter(w=>!w.err).length, last=Q.i>=Q.n-1;
+  Q.done=true;
+  $("qFb").innerHTML=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.25)"><div class="title text-2xl font-black ${good===R.sh.length?"text-green-300":"text-yellow-200"}">${good===R.sh.length?"Sans faute !":good+" sur "+R.sh.length+" du premier coup"}</div>
+    <div class="flex flex-wrap gap-2 mt-3">${R.cs.map(id=>`<button class="opt text-sm" data-comp="${id}">👤 Fiche de ${esc(COMP[id].s)}</button>`).join("")}</div>
+    <button id="qNext" class="hidden" tabindex="-1">${last?"Voir le résultat":"Manche suivante →"}</button></div>`;
+  dock("qNext",$("qNext").textContent);
+}
+$("qBody").addEventListener("click",e=>{
+  if(!Q||Q.mode!=="oeuvres"||Q.done) return;
+  const ch=e.target.closest("[data-chip]"), bx=e.target.closest("[data-box]");
+  if(ch){ Q.sel=+ch.dataset.chip; $("qBody").innerHTML=oeuvresHTML(); return; }
+  if(bx&&Q.sel!=null){
+    const R=Q.items[Q.i], w=R.sh[Q.sel];
+    if(w.cid===bx.dataset.box){ w.pl=1; if(!w.err){Q.score++;Q.streak++;Q.best=Math.max(Q.best,Q.streak);} Q.sel=null; $("qBody").innerHTML=oeuvresHTML(); qScore();
+      if(R.sh.every(x=>x.pl)) oeuvresDone(); saveNow(); }
+    else { w.err++; Q.streak=0; qScore(); bx.animate([{transform:"translateX(0)"},{transform:"translateX(-8px)"},{transform:"translateX(8px)"},{transform:"translateX(0)"}],{duration:300}); bx.style.outline="3px solid #e11d48"; setTimeout(()=>bx.style.outline="",500); saveNow(); }
+  }
+});
+
+// =================== LE CHAMPION (définitions lues par une voix, buzzer) ===================
+const PCOL=["#2563eb","#dc2626","#16a34a","#d97706"];
+const C={role:null, net:null, me:null, voice:true, voiceName:store.get("champ-voix",""), n:10, S:null, timers:[], utter:null};
+const myId=(()=>{let id=store.get("champ-id",null); if(!id){id=Math.random().toString(36).slice(2,10); store.set("champ-id",id);} return id;})();
+function champTimers(){ C.timers.forEach(t=>clearTimeout(t)); C.timers=[]; clearInterval(C.tick); }
+function champStop(){ champTimers(); try{speechSynthesis.cancel()}catch(e){} if(C.net){C.net.close();C.net=null;} C.role=null; C.S=null; }
+// ---- voix
+function frVoices(){ try{ return speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)); }catch(e){ return []; } }
+function bestVoice(){
+  const vs=frVoices(); if(!vs.length) return null;
+  const chosen=vs.find(v=>v.name===C.voiceName); if(chosen) return chosen;
+  const score=v=>(/premium|enhanced|amélioré|natural|neural/i.test(v.name)?10:0)+(/amélie|amelie|thomas|audrey|aurélie|marie|google/i.test(v.name)?3:0)+(/fr-FR/i.test(v.lang)?2:0);
+  return vs.slice().sort((a,b)=>score(b)-score(a))[0];
+}
+try{ speechSynthesis.onvoiceschanged=()=>{ if(!$("champ").classList.contains("hidden")&&C.S&&C.S.state==="lobby") champRender(); }; }catch(e){}
+// ---- réseau (Supabase Realtime, canal privé à la partie) ; ?localnet = onglets du même navigateur (tests)
+const SB_URL="https://fiqphwlhjqjgvrlkooqy.supabase.co", SB_KEY="sb_publishable_G3iVOidAwgJMWqkfbkP8xQ_NGuu_Hh3";
+function loadSupabase(){ return window.supabase?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"; s.onload=ok; s.onerror=()=>ko(new Error("script")); document.head.appendChild(s);}); }
+async function netOpen(code,onMsg){
+  if(/localnet/.test(location.search)){ const bc=new BroadcastChannel("musicline-"+code); bc.onmessage=e=>onMsg(e.data); return {send:m=>bc.postMessage(m), close:()=>bc.close()}; }
+  await loadSupabase();
+  const cl=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false},realtime:{params:{eventsPerSecond:20}}});
+  const ch=cl.channel("musicline-champion-"+code,{config:{broadcast:{self:false}}});
+  ch.on("broadcast",{event:"m"},({payload})=>onMsg(payload));
+  await new Promise((ok,ko)=>{ const t=setTimeout(()=>ko(new Error("délai")),12000); ch.subscribe(st=>{ if(st==="SUBSCRIBED"){clearTimeout(t);ok();} else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(t);ko(new Error(st));} }); });
+  return {send:m=>ch.send({type:"broadcast",event:"m",payload:m}), close:()=>{try{cl.removeChannel(ch)}catch(e){}}};
+}
+const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random()*24)]).join("");
+// ---- écran
+function openChamp(){ hideInfo(); champStop(); C.S=null; show("champ"); champLobby(); }
+function champLobby(view){
+  C.view=view||"menu";
+  const names=store.get("champ-noms",["Joueur 1","Joueur 2","Joueur 3"]), np=store.get("champ-nb",1);
+  const vs=frVoices(), bv=bestVoice();
+  let h="";
+  if(C.view==="menu"){
+    h=`<p class="opacity-85">Une voix lit une définition : une œuvre, un compositeur, une forme ou un style. Buzze dès que tu as trouvé ! Plus tu buzzes tôt, plus tu gagnes de points (4, 3, 2 ou 1).</p>
+    <h3 class="font-extrabold mt-4 mb-2">Réglages</h3>
+    <div class="flex flex-wrap gap-2 items-center"><span class="text-sm opacity-80">Questions :</span>${[10,15,20].map(k=>`<div class="opt ${C.n===k?"on":""}" data-qn="${k}">${k}</div>`).join("")}</div>
+    <div class="flex flex-wrap gap-2 items-center mt-2"><span class="text-sm opacity-80">Voix :</span>
+      <select id="chVoice" class="rounded-xl px-2 py-2 text-black font-bold max-w-[16rem]">${vs.length?vs.map(v=>`<option ${bv&&v.name===bv.name?"selected":""}>${esc(v.name)}</option>`).join(""):`<option>Aucune voix française trouvée</option>`}<option value="__off" ${!C.voice?"selected":""}>Sans voix (texte seul)</option></select>
+      <button class="btn bg-white/10" data-ch="test">🔊 Écouter</button></div>
+    <p class="text-xs opacity-70 mt-2">Astuce iPad : Réglages › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « améliorée » ou « premium » (Amélie, Thomas…) pour une voix beaucoup plus naturelle.</p>
+    <h3 class="font-extrabold mt-6 mb-2">Sur cet appareil</h3>
+    <div class="flex flex-wrap gap-2" id="chNb">${[1,2,3].map(k=>`<div class="opt ${np===k?"on":""}" data-nb="${k}">${k} joueur${k>1?"s":""}</div>`).join("")}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">${[0,1,2].slice(0,np).map(i=>`<input class="rounded-xl px-3 py-2 text-black font-bold" style="border-left:8px solid ${PCOL[i]}" data-nom="${i}" value="${esc(names[i]||"")}" maxlength="14" aria-label="Nom du joueur ${i+1}">`).join("")}</div>
+    <button class="btn bg-yellow-300 text-[#4a0f1f] mt-3" data-ch="local">Jouer ici ♪</button>
+    <h3 class="font-extrabold mt-6 mb-1">Avec plusieurs téléphones (2 à 4)</h3>
+    <p class="text-sm opacity-75">Un appareil crée la partie et lit les définitions à voix haute ; les autres rejoignent avec le code et servent de buzzer. Il faut une connexion internet.</p>
+    <input class="rounded-xl px-3 py-2 text-black font-bold mt-2 w-full sm:w-64" id="chMe" value="${esc(store.get("champ-moi",""))}" maxlength="14" placeholder="Ton prénom" aria-label="Ton prénom">
+    <div class="flex flex-wrap gap-2 mt-2"><button class="btn bg-white/10" data-ch="host">📡 Créer une partie</button>
+    <input class="rounded-xl px-3 py-2 text-black font-black uppercase tracking-widest w-28" id="chCode" maxlength="4" placeholder="CODE" aria-label="Code de la partie"><button class="btn bg-white/10" data-ch="join">Rejoindre</button></div>
+    <p id="chMsg" class="text-sm text-rose-200 mt-2"></p>`;
+  }
+  $("chBody").innerHTML=h;
+}
+function champSay(t){
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); const v=bestVoice(); if(v){u.voice=v;u.lang=v.lang;} else u.lang="fr-FR"; u.rate=1; speechSynthesis.speak(u); return u; }catch(e){ return null; }
+}
+$("chBody").addEventListener("input",e=>{
+  if(e.target.dataset.nom!=null){ const ns=store.get("champ-noms",["Joueur 1","Joueur 2","Joueur 3"]); ns[+e.target.dataset.nom]=e.target.value; store.set("champ-noms",ns); }
+  if(e.target.id==="chMe") store.set("champ-moi",e.target.value);
+});
+$("chBody").addEventListener("change",e=>{ if(e.target.id==="chVoice"){ if(e.target.value==="__off") C.voice=false; else {C.voice=true; C.voiceName=e.target.value; store.set("champ-voix",C.voiceName);} } });
+// le buzzer réagit dès que le doigt touche l'écran
+$("champ").addEventListener("pointerdown",e=>{ const bz=e.target.closest("[data-buzz]"); if(bz&&!bz.disabled){ e.preventDefault(); buzzFrom(bz.dataset.buzz); } });
+$("champ").addEventListener("click",async e=>{
+  const nb=e.target.closest("[data-nb]"); if(nb){ store.set("champ-nb",+nb.dataset.nb); champLobby(); return; }
+  const qn=e.target.closest("[data-qn]"); if(qn){ C.n=+qn.dataset.qn; champLobby(); return; }
+  const an=e.target.closest("[data-cans]"); if(an){ answerFrom(an.dataset.who, +an.dataset.cans); return; }
+  const a=e.target.closest("[data-ch]"); if(!a) return;
+  const act=a.dataset.ch, msg=t=>{const m=$("chMsg"); if(m) m.textContent=t;};
+  if(act==="test"){ champSay("Bonjour ! Je suis la voix du Champion. Prêts à buzzer ?"); return; }
+  if(act==="local"){
+    try{ speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }catch(err){}
+    const np=store.get("champ-nb",1), ns=store.get("champ-noms",[]);
+    C.role="local"; C.me=null;
+    hostInit([0,1,2].slice(0,np).map(i=>({id:"p"+i,name:(ns[i]||"").trim()||"Joueur "+(i+1)})));
+    hostNext(); return;
+  }
+  if(act==="start" && C.role==="host"){ if(C.S.players.length<1) return; hostNext(); return; }
+  if(act==="next"){ if(C.role!=="guest") hostNext(); return; }
+  if(act==="again"){ if(C.role==="local"||C.role==="host"){ const ps=C.S.players.map(p=>({id:p.id,name:p.name})); const code=C.S.code; hostInit(ps); C.S.code=code; if(C.role==="host"){C.S.state="lobby"; champRender(); hostSync();} else hostNext(); } return; }
+  if(act==="menu"){ champStop(); champLobby(); return; }
+  const me=(($("chMe")||{}).value||"").trim();
+  if(!me){ msg("Écris d'abord ton prénom."); return; }
+  if(act==="host"){
+    try{ speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }catch(err){}
+    const code=newCode(); msg("Connexion…");
+    try{ C.net=await netOpen(code,hostMsg); }catch(err){ msg("Connexion impossible. Vérifie internet, ou joue sur cet appareil."); return; }
+    C.role="host"; C.me=myId; hostInit([{id:myId,name:me}]); C.S.code=code; C.S.state="lobby"; champRender(); hostSync(); return;
+  }
+  if(act==="join"){
+    const code=(($("chCode")||{}).value||"").trim().toUpperCase();
+    if(!/^[A-Z]{4}$/.test(code)){ msg("Le code fait 4 lettres."); return; }
+    msg("Connexion…");
+    try{ C.net=await netOpen(code,guestMsg); }catch(err){ msg("Connexion impossible. Vérifie internet et le code."); return; }
+    C.role="guest"; C.me=myId; C.code=code; C.myName=me;
+    $("chBody").innerHTML=`<div class="text-center py-10"><div class="title text-2xl font-black">Partie ${code}</div><p class="mt-2 opacity-80">Recherche de la partie…</p></div>`;
+    const hello=()=>{ if(C.role==="guest"&&!(C.S&&C.S.players.some(p=>p.id===myId))) { C.net.send({t:"hello",id:myId,name:me}); C.timers.push(setTimeout(hello,1500)); } };
+    hello();
+    C.timers.push(setTimeout(()=>{ if(C.role==="guest"&&!C.S) $("chBody").innerHTML+=`<p class="text-center text-rose-200">Aucune réponse : vérifie le code, et que la partie est bien créée.</p><div class="text-center mt-3"><button class="btn bg-white/10" data-home>Retour</button></div>`; },9000));
+    return;
+  }
+});
+// ---- partie (l'appareil hôte décide de tout ; les autres affichent ce qu'il envoie)
+function hostInit(players){
+  champTimers();
+  const qs=shuffle(CHAMP.map((_,i)=>i));
+  // on évite deux questions de suite de la même catégorie quand c'est possible
+  for(let i=1;i<qs.length;i++) if(CHAMP[qs[i]].k===CHAMP[qs[i-1]].k){ const j=qs.findIndex((x,k)=>k>i&&CHAMP[x].k!==CHAMP[qs[i-1]].k); if(j>0) [qs[i],qs[j]]=[qs[j],qs[i]]; }
+  C.S={state:"wait", i:-1, n:Math.min(C.n,qs.length), order:qs.slice(0,Math.min(C.n,qs.length)), players:players.map((p,k)=>({...p,score:0,c:PCOL[k%4]})), w:0, words:[], cat:"", who:null, opts:null, pts:0, locked:[], res:null, ans:null, deadline:0};
+}
+const ptsFor=(w,n)=>{const f=n?w/n:1; return f<.25?4:f<.5?3:f<.75?2:1;};
+function hostSync(){ champRender(); if(C.net) C.net.send({t:"s",S:C.S,now:Date.now()}); }
+function hostNext(){
+  const S=C.S; champTimers(); try{speechSynthesis.cancel()}catch(e){}
+  S.i++; if(S.i>=S.n){ S.state="end"; hostSync(); return; }
+  const q=CHAMP[S.order[S.i]];
+  Object.assign(S,{state:"ready", words:q.t.split(/\s+/), w:0, cat:CHAMP_CAT[q.k], who:null, opts:null, locked:[], res:null, ans:null, pts:4});
+  hostSync();
+  C.timers.push(setTimeout(()=>{ S.state="reading"; hostSync(); readFrom(0); },1600));
+}
+// lecture à partir du mot w, phrase par phrase (certains navigateurs coupent les textes longs) ;
+// l'affichage suit la voix, ou une estimation si l'appareil ne signale pas les mots prononcés
+function readFrom(w0){
+  const S=C.S, words=S.words;
+  const WD=C.voice?360:300; let t0=Date.now(), gotBoundary=false, spoken=false;
+  const setW=w=>{ w=Math.min(words.length,w); if(w>S.w){ S.w=w; S.pts=ptsFor(S.w,words.length); hostSync(); } };
+  if(C.voice){
+    try{
+      speechSynthesis.cancel();
+      const chunks=[]; let cur=[];
+      for(let i=w0;i<words.length;i++){ cur.push(i); if(/[.!?]$/.test(words[i])||i===words.length-1){ chunks.push(cur); cur=[]; } }
+      const v=bestVoice(), mine=[];
+      chunks.forEach((idx,ci)=>{
+        const starts=[]; let pos=0; idx.forEach(i=>{starts.push(pos); pos+=words[i].length+1;});
+        const u=new SpeechSynthesisUtterance(idx.map(i=>words[i]).join(" "));
+        if(v){u.voice=v;u.lang=v.lang;} else u.lang="fr-FR"; u.rate=1;
+        u.onstart=()=>{ if(!mine.includes(C.utter)) return; spoken=true; t0=Date.now()-(idx[0]-w0)*WD; setW(idx[0]+1); };
+        u.onboundary=ev=>{ if(!mine.includes(C.utter)) return; if(ev.name&&ev.name!=="word") return; gotBoundary=true; let k=0; while(k+1<starts.length&&starts[k+1]<=ev.charIndex) k++; setW(idx[k]+1); };
+        u.onend=()=>{ if(!mine.includes(C.utter)) return; setW(idx[idx.length-1]+1); if(ci===chunks.length-1) readEnd(); };
+        mine.push(u);
+      });
+      C.utter=mine[0]; mine.forEach(u=>speechSynthesis.speak(u));
+    }catch(e){ C.voice=false; }
+  }
+  clearInterval(C.tick);
+  C.tick=setInterval(()=>{
+    if(S.state!=="reading"){ clearInterval(C.tick); return; }
+    if(gotBoundary) return;
+    if(C.voice&&!spoken&&Date.now()-t0<2000) return;
+    const est=w0+Math.floor((Date.now()-t0)/WD)+1;
+    setW(est);
+    if(est>=words.length&&(!C.voice||!spoken)){ clearInterval(C.tick); readEnd(); }
+  },120);
+}
+function readEnd(){
+  const S=C.S; if(S.state!=="reading") return;
+  clearInterval(C.tick);
+  S.deadline=Date.now()+5000; hostSync();
+  C.timers.push(setTimeout(()=>{ if(S.state==="reading") reveal(); },5000));
+}
+function stopReading(){ C.utter=null; clearInterval(C.tick); try{speechSynthesis.cancel()}catch(e){} }
+function buzzFrom(id){
+  if(C.role==="guest"){ C.net&&C.net.send({t:"buzz",id}); const b=$("chBuzz"); if(b){b.disabled=true;b.textContent="…";} return; }
+  hostBuzz(id);
+}
+function hostBuzz(id){
+  const S=C.S; if(!S||S.state!=="reading"||S.locked.includes(id)||!S.players.some(p=>p.id===id)) return;
+  stopReading(); champTimers();
+  const q=CHAMP[S.order[S.i]], same=CHAMP.filter(x=>x.k===q.k&&x.a!==q.a);
+  S.opts=shuffle([q.a].concat(shuffle(same.slice()).slice(0,3).map(x=>x.a)));
+  S.state="answer"; S.who=id; S.pts=ptsFor(S.w,S.words.length); S.deadline=Date.now()+10000;
+  hostSync();
+  C.timers.push(setTimeout(()=>{ if(S.state==="answer"&&S.who===id) hostAnswer(id,-1); },10000));
+}
+function answerFrom(id,k){
+  if(C.role==="guest"){ C.net&&C.net.send({t:"ans",id,k}); return; }
+  hostAnswer(id,k);
+}
+function hostAnswer(id,k){
+  const S=C.S; if(S.state!=="answer"||S.who!==id) return;
+  champTimers();
+  const q=CHAMP[S.order[S.i]], ok=k>=0&&S.opts[k]===q.a, p=S.players.find(x=>x.id===id);
+  if(ok){ p.score+=S.pts; S.res={id,ok:true,pts:S.pts,choice:S.opts[k]}; reveal(); return; }
+  S.res={id,ok:false,choice:k>=0?S.opts[k]:null}; S.locked.push(id); S.state="wrong"; S.who=null; hostSync();
+  if(S.locked.length>=S.players.length){ C.timers.push(setTimeout(reveal,1500)); return; }
+  C.timers.push(setTimeout(()=>{ if(S.state!=="wrong") return; S.state="reading"; S.res=null; hostSync(); if(S.w>=S.words.length) readEnd(); else readFrom(S.w); },1800));
+}
+function reveal(){
+  const S=C.S; stopReading(); champTimers();
+  S.state="reveal"; S.w=S.words.length; S.ans=CHAMP[S.order[S.i]].a; hostSync();
+  if(C.voice) C.timers.push(setTimeout(()=>{ if(S.state==="reveal") champSay("La réponse était : "+S.ans); },400));
+}
+function hostMsg(m){
+  const S=C.S; if(!S||C.role!=="host") return;
+  if(m.t==="hello"){
+    const p=S.players.find(x=>x.id===m.id);
+    if(p) p.name=m.name; else if(S.players.length<4) S.players.push({id:m.id,name:m.name,score:0,c:PCOL[S.players.length%4]});
+    hostSync();
+  }
+  if(m.t==="buzz") hostBuzz(m.id);
+  if(m.t==="ans") hostAnswer(m.id,m.k);
+}
+function guestMsg(m){ if(C.role!=="guest"||m.t!=="s") return; C.S=m.S; if(m.S.deadline) C.S.deadline=Date.now()+(m.S.deadline-m.now); champRender(); }
+// ---- affichage (même rendu pour l'hôte, les invités et le jeu sur un seul appareil)
+function champRender(){
+  const S=C.S; if(!S) return;
+  const isHost=C.role!=="guest", me=C.me;
+  const board=`<div class="flex flex-wrap gap-2">${S.players.slice().map(p=>`<div class="rounded-xl px-3 py-1.5 font-extrabold" style="background:${p.c}${S.locked.includes(p.id)?"55":""}">${esc(p.name)}${p.id===me&&C.role!=="local"?" (toi)":""} · ${p.score}</div>`).join("")}</div>`;
+  $("chHead").innerHTML = S.state==="lobby"||S.state==="wait" ? "" : `<div class="text-sm opacity-80">Question ${Math.min(S.i+1,S.n)} / ${S.n}${S.code?" · partie "+S.code:""}</div>`;
+  let h=board;
+  if(S.state==="lobby"){
+    h=`<div class="text-center"><p class="opacity-80">Sur les autres téléphones : ouvre Musicline › Le Champion › tape ce code et touche « Rejoindre ».</p>
+      <div class="title text-6xl font-black tracking-[.3em] my-4 text-yellow-300">${S.code}</div></div>
+      <h3 class="font-extrabold mb-2">Joueurs (${S.players.length}/4)</h3>${board}
+      ${isHost?`<div class="mt-5 flex flex-wrap gap-2"><button class="btn bg-yellow-300 text-[#4a0f1f]" data-ch="start">C'est parti ! (${S.n} questions)</button><button class="btn bg-white/10" data-ch="menu">Annuler</button></div><p class="text-xs opacity-70 mt-2">La voix sortira de cet appareil : pose-le là où tout le monde l'entend.</p>`:`<p class="mt-4 opacity-80">En attente du lancement par l'hôte…</p>`}`;
+    $("chBody").innerHTML=h; dock(null); return;
+  }
+  if(S.state==="end"){
+    const r=S.players.slice().sort((a,b)=>b.score-a.score), top=r[0];
+    const tie=r.length>1&&r[1].score===top.score;
+    h=`<div class="text-center"><div class="title text-4xl font-black">${r.length===1?"Terminé !":tie?"Égalité !":"🏆 "+esc(top.name)+" est champion !"}</div>
+      <div class="mt-4 space-y-2 max-w-sm mx-auto">${r.map((p,i)=>`<div class="rounded-xl px-4 py-2 flex justify-between font-extrabold text-lg" style="background:${p.c}"><span>${i+1}. ${esc(p.name)}</span><span>${p.score} pt</span></div>`).join("")}</div>
+      ${isHost?`<div class="flex flex-wrap justify-center gap-3 mt-5"><button class="btn bg-yellow-300 text-[#4a0f1f]" data-ch="again">Rejouer</button><button class="btn bg-white/10" data-ch="menu">Menu du Champion</button></div>`:`<p class="mt-4 opacity-80">L'hôte peut relancer une partie.</p>`}</div>`;
+    $("chBody").innerHTML=h; dock(null);
+    if(r.length===1){ const key="frise-record-champion", rec=store.get(key,0); if(top.score>rec) store.set(key,top.score); }
+    return;
+  }
+  const shown=S.words.slice(0,S.w).join(" "), hidden=S.words.slice(S.w).map(x=>"▁".repeat(Math.min(8,x.length))).join(" ");
+  const pv=S.state==="reading"?S.pts:null;
+  h+=`<div class="mt-4 flex items-center gap-3"><span class="chip text-sm" style="background:#7c3aed">${esc(S.cat)}</span>
+      ${pv?`<span class="text-sm font-extrabold">Buzz maintenant : <span class="text-yellow-300 text-lg">${pv} pt${pv>1?"s":""}</span></span>`:""}</div>
+    <div class="mt-3 text-[19px] md:text-[22px] leading-relaxed font-semibold min-h-[7rem]">${S.state==="ready"?`<span class="opacity-70">Attention… écoutez bien !</span>`:`${esc(shown)} <span class="opacity-25">${hidden}</span>`}</div>`;
+  if(S.state==="reading"&&S.w>=S.words.length&&S.deadline) h+=`<p class="text-sm opacity-80 mt-1">Définition terminée : dernières secondes pour buzzer !</p>`;
+  if(S.state==="answer"){
+    const p=S.players.find(x=>x.id===S.who), mine=C.role==="local"||S.who===me;
+    h+=`<div class="mt-4 rounded-xl p-4" style="background:${p.c}44;border:2px solid ${p.c}"><div class="title text-2xl font-black">${esc(p.name)} a buzzé ! <span class="text-base">(${S.pts} pt${S.pts>1?"s":""} en jeu)</span></div>
+      ${mine?`<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">${S.opts.map((o,k)=>`<button class="btn bg-white text-[#1e0610] text-left text-[17px]" data-cans="${k}" data-who="${S.who}">${esc(o)}</button>`).join("")}</div>`:`<p class="mt-2 opacity-85">Réponse en cours…</p>`}
+      <div class="h-2 rounded-full bg-white/20 mt-3 overflow-hidden"><div id="chBar" class="h-full bg-yellow-300" style="width:100%"></div></div></div>`;
+  }
+  if(S.state==="wrong"&&S.res){ const p=S.players.find(x=>x.id===S.res.id); h+=`<div class="mt-4 rounded-xl p-3 bg-rose-700/70 font-extrabold">✗ ${esc(p.name)} : ${S.res.choice?esc(S.res.choice)+", c'est faux":"temps écoulé"}. La lecture reprend…</div>`; }
+  if(S.state==="reveal"){
+    const p=S.res&&S.res.ok?S.players.find(x=>x.id===S.res.id):null;
+    h+=`<div class="mt-4 rounded-xl p-4" style="background:rgba(0,0,0,.3)"><div class="title text-2xl font-black ${p?"text-green-300":"text-yellow-200"}">${p?`Bravo ${esc(p.name)} ! +${S.res.pts}`:"Personne n'a trouvé"}</div>
+      <p class="mt-1 text-lg">Réponse : <b>${esc(S.ans)}</b></p></div>`;
+  }
+  // buzzers
+  if(["ready","reading","answer","wrong"].includes(S.state)){
+    if(C.role==="local"){
+      h+=`<div class="grid gap-3 mt-5" style="grid-template-columns:repeat(${S.players.length},1fr)">${S.players.map(p=>{const off=S.state!=="reading"||S.locked.includes(p.id);
+        return `<button class="rounded-3xl font-black text-white text-2xl select-none" data-buzz="${p.id}" ${off?"disabled":""} style="background:${p.c};min-height:${S.players.length>1?130:150}px;opacity:${off?.35:1};touch-action:manipulation">BUZZ<div class="text-base">${esc(p.name)}</div></button>`;}).join("")}</div>
+        ${S.players.length>1?`<p class="text-xs opacity-60 mt-2 text-center">Clavier : touches ${S.players.map((p,i)=>["A","L","Espace"][i]).join(", ")}.</p>`:`<p class="text-xs opacity-60 mt-2 text-center">Clavier : barre d'espace.</p>`}`;
+    } else {
+      const meP=S.players.find(x=>x.id===me), off=S.state!=="reading"||S.locked.includes(me);
+      if(meP) h+=`<button id="chBuzz" class="w-full rounded-3xl font-black text-white text-4xl mt-5 select-none" data-buzz="${me}" ${off?"disabled":""} style="background:${meP.c};min-height:170px;opacity:${off?.35:1};touch-action:manipulation">${S.locked.includes(me)?"Bloqué":"BUZZ !"}</button>`;
+    }
+  }
+  $("chBody").innerHTML=h;
+  if(S.state==="answer"){ const bar=$("chBar"), left=Math.max(0,S.deadline-Date.now()); if(bar){ bar.style.transition="none"; bar.style.width=(left/100)+"%"; requestAnimationFrame(()=>{bar.style.transition=`width ${left}ms linear`; bar.style.width="0%";}); } }
+  if(S.state==="reveal"&&isHost){ $("chNext").textContent=S.i>=S.n-1?"Voir le classement":"Question suivante →"; dock("chNext",$("chNext").textContent); }
+  else dock(null);
+}
+document.addEventListener("keydown",e=>{
+  if($("champ").classList.contains("hidden")||!C.S||/INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  if(C.role==="local"&&C.S.state==="reading"){
+    const k=e.key.toLowerCase(), np=C.S.players.length;
+    const idx=np===1?(e.key===" "?0:-1):(k==="a"?0:k==="l"?1:(e.key===" "&&np===3)?2:-1);
+    if(idx>=0){ e.preventDefault(); buzzFrom(C.S.players[idx].id); }
+  } else if(C.role!=="local"&&C.S.state==="reading"&&e.key===" "){ e.preventDefault(); buzzFrom(C.me); }
+});
 
 // ---------- SAUVEGARDE DE LA PARTIE EN COURS ----------
 // Sur iPad, quand on part sur YouTube, iOS ferme parfois Musicline.
