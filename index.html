@@ -222,6 +222,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
         </div>
         <p id="avail" class="text-sm opacity-70 mt-1"></p>
       </div>
+      <div id="resumeBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2"></div>
       <div class="flex flex-wrap gap-3 pt-2">
         <button id="startBtn" class="btn bg-yellow-300 text-[#4a0f1f] text-lg px-8">Jouer ♪</button>
         <button id="rulesBtn" class="btn bg-white/10">Règles</button>
@@ -792,6 +793,7 @@ const deckPool = () => (cfg.content==="oeuvres"?CARDS:cfg.content==="compositeur
 const compPool = () => COMPOSERS.filter(c=>cfg.periods.includes(c.p[0]));
 
 function renderSetup(){
+  if(typeof renderResume==="function") renderResume();
   document.querySelectorAll("#modeOpts .opt").forEach(o=>o.classList.toggle("on",o.dataset.mode===cfg.mode));
   $("teamBox").classList.toggle("hidden",cfg.mode!=="equipes");
   $("livesBox").classList.toggle("hidden",cfg.mode!=="solo");
@@ -822,7 +824,7 @@ $("rulesBtn").addEventListener("click",()=>$("rules").classList.toggle("hidden")
 // ---------- JEU ----------
 let G = null;
 const SCREENS=["setup","game","end","vies","quiz"];
-function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));dock(null);window.scrollTo(0,0)}
+function show(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id));dock(null);window.scrollTo(0,0);if(typeof saveNow==="function")saveNow()}
 // Bouton fixe en bas : il déclenche le bouton « suivant » de l'écran en cours, sans avoir à faire défiler
 let dockTarget=null;
 function dock(id,label){
@@ -838,7 +840,7 @@ function start(){
   const pool = shuffle(deckPool());
   const deck = pool.slice(0,Math.min(cfg.count+1,pool.length));
   const players = cfg.mode==="solo" ? [{name:"Toi",score:0}] : Array.from({length:cfg.teams},(_,i)=>({name:(cfg.names[i]||"").trim()||"Équipe "+(i+1),score:0}));
-  G = {deck, line:[Object.assign({},deck.shift(),{st:"start"})], players, turn:0, lives:cfg.lives, maxLives:cfg.lives, cur:null, waiting:false, streak:0, best:0, total:deck.length};
+  G = {deck, line:[Object.assign({},deck.shift(),{st:"start"})], players, turn:0, lives:cfg.lives, maxLives:cfg.lives, cur:null, waiting:false, streak:0, best:0, total:deck.length, mode:cfg.mode};
   show("game"); draw();
 }
 function draw(){
@@ -846,6 +848,7 @@ function draw(){
   if(!G.cur){finish();return}
   $("feedback").classList.add("hidden");
   render();
+  saveNow();
 }
 // Illustrations par période (viewBox 0 0 140 60), couleur c
 const ART = {
@@ -906,7 +909,7 @@ function render(){
   // score
   const sb = G.players.map((p,i)=>`<div class="rounded-xl px-3 py-1 font-extrabold ${i===G.turn&&G.players.length>1?"bg-yellow-300 text-[#4a0f1f]":"bg-white/10"}">${esc(p.name)} : ${p.score}</div>`).join("");
   let lives = "";
-  if(cfg.mode==="solo"){
+  if((G.mode||cfg.mode)==="solo"){
     if(!G.maxLives) lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold" aria-label="vies illimitées">♥ ∞</div>`;
     else if(G.maxLives<=7) lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold text-rose-300" aria-label="${G.lives} vies">${"♥".repeat(G.lives)}<span class="opacity-30">${"♥".repeat(G.maxLives-G.lives)}</span></div>`;
     else lives = `<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold" aria-label="${G.lives} vies"><span class="text-rose-300">♥</span> ${G.lives} / ${G.maxLives}</div>`;
@@ -971,6 +974,7 @@ document.addEventListener("click",e=>{
 });
 function showInfo(id){
   const c = G && G.line.find(x=>x.id===id); if(!c) return;
+  SHEET={k:"card",id}; saveNow();
   const P=PERIODS[c.p];
   $("infoTitle").textContent = c.t;
   $("infoCard").classList.remove("sm:hidden"); $("infoCard").innerHTML = cardHTML(Object.assign({},c,{st:""}),true,false);
@@ -979,7 +983,7 @@ function showInfo(id){
   $("info").classList.remove("hidden");
   $("infoClose").focus({preventScroll:true});
 }
-function hideInfo(){ $("info").classList.add("hidden"); }
+function hideInfo(){ $("info").classList.add("hidden"); SHEET=null; saveNow(); }
 $("infoClose").addEventListener("click",hideInfo);
 $("info").addEventListener("click",e=>{ if(e.target.id==="info") hideInfo(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") hideInfo(); });
@@ -988,6 +992,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") hideInfo(); });
 const overlapYears = (a,b) => Math.min(fin(a),fin(b)) - Math.max(a.b,b.b);
 function openComp(id){
   const m=COMP[id]; if(!m) return;
+  SHEET={k:"comp",id}; saveNow();
   const P=PERIODS[m.p[0]];
   const chips=m.p.map(k=>`<span class="chip mr-1" style="background:${PERIODS[k].c}">${PERIODS[k].n}</span>`).join("");
   const works=m.o.map(o=>`<li class="py-1"><a class="underline" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m.n+" "+o)}">▶ ${esc(o)}</a></li>`).join("");
@@ -1241,7 +1246,7 @@ function qScore(){
   $("qScore").innerHTML=`<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold">${Math.min(Q.i+1,Q.n)} / ${Q.n}</div><div class="rounded-xl px-3 py-1 bg-yellow-300 text-[#4a0f1f] font-extrabold">${Q.score} pt</div>${Q.streak>1?`<div class="rounded-xl px-3 py-1 bg-white/10 font-extrabold">Série ×${Q.streak}</div>`:""}`;
 }
 function askQ(){
-  Q.done=false; qScore();
+  Q.done=false; Q.ans=null; qScore(); saveNow();
   if(Q.mode==="questions"){
     const x=Q.items[Q.i], P=PERIODS[x.p];
     $("qBody").innerHTML=`<span class="chip" style="background:${P.c}">${P.n}</span>
@@ -1273,7 +1278,7 @@ function barsHTML(a,b){
 }
 $("qBody").addEventListener("click",e=>{
   const b=e.target.closest("[data-ans]"); if(!b||!Q||Q.done) return;
-  Q.done=true; let ok, msg, ids;
+  Q.done=true; Q.ans=b.dataset.ans; Q.pre=[Q.score,Q.streak,Q.best]; let ok, msg, ids;
   if(Q.mode==="questions"){
     const x=Q.items[Q.i], good=x.sh.find(a=>a.ok); ok=x.sh[+b.dataset.ans].ok;
     $("qBody").querySelectorAll("[data-ans]").forEach(el=>{const a=x.sh[+el.dataset.ans]; el.disabled=true;
@@ -1304,6 +1309,7 @@ $("qBody").addEventListener("click",e=>{
   dock("qNext",$("qNext").textContent);
   $("dockBtn").focus({preventScroll:true});
   $("qFb").scrollIntoView({behavior:"smooth",block:"nearest"});
+  saveNow();
 });
 $("qBody").addEventListener("click",e=>{
   if(e.target.closest("#qNext")){ dock(null); if(Q.i>=Q.n-1) endQuiz(); else {Q.i++; askQ(); window.scrollTo(0,0);} }
@@ -1312,7 +1318,7 @@ $("qBody").addEventListener("click",e=>{
 function endQuiz(){
   const key="frise-record-"+Q.mode, rec=store.get(key,0), best=Q.score>rec;
   if(best) store.set(key,Q.score);
-  Q.i=Q.n; qScore();
+  Q.i=Q.n; qScore(); clearSave("quiz");
   $("qBody").innerHTML=`<div class="text-center"><div class="title text-4xl font-black">${Q.score===Q.n?"Parfait !":Q.score>=Q.n*.7?"Très bien !":"Terminé !"}</div>
     <p class="mt-2 text-lg"><b class="text-4xl text-yellow-300">${Q.score}</b> bonne(s) réponse(s) sur ${Q.n}</p><p class="opacity-80">Meilleure série : ${Q.best}</p>
     <p class="mt-1 ${best?"text-yellow-200 font-extrabold":"opacity-70"}">${best?"Nouveau record !":"Record : "+rec}</p>
@@ -1327,7 +1333,7 @@ function place(idx){
   const p = G.players[G.turn];
   let at = idx;
   if(ok){ p.score++; G.streak++; G.best=Math.max(G.best,G.streak); }
-  else { G.streak=0; if(cfg.mode==="solo" && G.maxLives)G.lives--; at = G.line.findIndex(x=>x.y>c.y); if(at<0)at=G.line.length; }
+  else { G.streak=0; if((G.mode||cfg.mode)==="solo" && G.maxLives)G.lives--; at = G.line.findIndex(x=>x.y>c.y); if(at<0)at=G.line.length; }
   G.line.splice(at,0,Object.assign({},c,{st:ok?"new":"bad"}));
   G.waiting=true; G.cur=null;
   render();
@@ -1335,9 +1341,15 @@ function place(idx){
   const el = $("line").querySelector(`.card[data-id="${c.id}"]`);
   if(el) el.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
   if(!ok && el){ el.classList.add("shake"); }
-  const P=PERIODS[c.p];
+  const over = (G.mode||cfg.mode)==="solo" && G.maxLives>0 && G.lives<=0;
+  G.fb={id:c.id,ok,over};
+  showFb();
+  saveNow();
+}
+// Affiche le bilan de la dernière carte posée (aussi au retour dans l'appli)
+function showFb(){
+  const {ok,over}=G.fb, c=G.line.find(x=>x.id===G.fb.id); if(!c) return;
   const yt = listenHTML(c);
-  const over = cfg.mode==="solo" && G.maxLives>0 && G.lives<=0;
   $("feedback").innerHTML = `
     <div class="text-2xl font-black title ${ok?"text-green-300":"text-rose-300"}">${ok?"Bravo, bien placé !":"Raté…"}</div>
     <p class="mt-1"><b>${esc(c.t)}</b></p><p class="opacity-90">${whoHTML(c)}</p>
@@ -1347,7 +1359,7 @@ function place(idx){
   dock("nextBtn",$("nextBtn").textContent);
   $("dockBtn").focus({preventScroll:true});
   $("nextBtn").addEventListener("click",()=>{
-    dock(null);
+    dock(null); G.fb=null;
     if(over){finish();return}
     G.turn=(G.turn+1)%G.players.length; draw();
   });
@@ -1358,6 +1370,7 @@ $("line").addEventListener("click",e=>{
 });
 
 function finish(){
+  clearSave("game");
   const ps = G.players.slice().sort((a,b)=>b.score-a.score);
   const placed = G.line.length-1;
   if(G.players.length===1){
@@ -1417,7 +1430,76 @@ document.addEventListener("pointerup",endDrag);
 document.addEventListener("pointercancel",endDrag);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&$("info").classList.contains("hidden")&&!$("game").classList.contains("hidden")&&G&&G.waiting&&$("nextBtn")&&document.activeElement.tagName!=="INPUT"){e.preventDefault();$("nextBtn").click()}});
 
+// ---------- SAUVEGARDE DE LA PARTIE EN COURS ----------
+// Sur iPad, quand on part sur YouTube, iOS ferme parfois Musicline.
+// La partie (et le petit jeu en cours) est donc enregistrée à chaque étape et reprise à l'ouverture.
+const SAVE_KEY="musicline-partie";
+let SHEET=null, RESTORING=false;
+function saveNow(){
+  if(RESTORING) return;
+  const cur=store.get(SAVE_KEY,{})||{};
+  const onGame=!$("game").classList.contains("hidden"), onQuiz=!$("quiz").classList.contains("hidden");
+  if(G && G.line && (G.cur||G.fb)) cur.game={G,t:Date.now()};
+  if(Q && Q.i<Q.n) cur.quiz={Q:{...Q,items:Q.items.map(x=>Array.isArray(x)?x.map(m=>m.id):(x.sh?x:x.id))},t:Date.now()};
+  cur.screen = onGame?"game":onQuiz?"quiz":null;
+  cur.sheet = SHEET;
+  store.set(SAVE_KEY,cur);
+}
+function clearSave(k){ const cur=store.get(SAVE_KEY,{})||{}; delete cur[k]; if(cur.screen===k) cur.screen=null; store.set(SAVE_KEY,cur); renderResume(); }
+const FRESH = 7*24*3600*1000; // une partie est gardée une semaine
+function savedGame(){ const s=store.get(SAVE_KEY,{})||{}; return s.game&&Date.now()-s.game.t<FRESH ? s.game : null; }
+function savedQuiz(){ const s=store.get(SAVE_KEY,{})||{}; return s.quiz&&Date.now()-s.quiz.t<FRESH ? s.quiz : null; }
+function resumeGame(){
+  const s=savedGame(); if(!s) return false;
+  G=s.G; show("game");
+  if(G.fb){ G.waiting=true; render(); showFb();
+    const el=$("line").querySelector(`.card[data-id="${G.fb.id}"]`); if(el) setTimeout(()=>el.scrollIntoView({inline:"center",block:"nearest"}),50); }
+  else if(G.cur){ G.waiting=false; $("feedback").classList.add("hidden"); render(); }
+  else return false;
+  return true;
+}
+function resumeQuiz(){
+  const s=savedQuiz(); if(!s) return false;
+  const q=s.Q;
+  q.items=q.items.map(x=>Array.isArray(x)?x.map(id=>COMP[id]):(typeof x==="string"?COMP[x]:x));
+  if(q.items.some(x=>!x||(Array.isArray(x)&&x.some(m=>!m)))) return false;
+  Q=q; $("qTitle").textContent=QTITLE[Q.mode]; show("quiz");
+  const ans=Q.ans, pre=Q.pre;
+  askQ();
+  if(ans!=null && pre){ [Q.score,Q.streak,Q.best]=pre; const b=$("qBody").querySelector(`[data-ans="${ans}"]`); if(b) b.click(); }
+  return true;
+}
+function renderResume(){
+  const g=savedGame(), q=savedQuiz(), box=$("resumeBox"); if(!box) return;
+  let h="";
+  if(g){ const n=g.G.line.length-1, left=g.G.deck.length+(g.G.cur?1:0);
+    h+=`<button class="btn bg-green-600 text-white text-left" data-resume="game">▶ Reprendre la partie<div class="text-sm font-semibold opacity-90">${n} carte${n>1?"s":""} posée${n>1?"s":""}, ${left} restante${left>1?"s":""}</div></button>`; }
+  if(q){ h+=`<button class="btn bg-green-600 text-white text-left" data-resume="quiz">▶ Reprendre : ${QTITLE[q.Q.mode]}<div class="text-sm font-semibold opacity-90">Question ${Math.min(q.Q.i+1,q.Q.n)} sur ${q.Q.n} · ${q.Q.score} point${q.Q.score>1?"s":""}</div></button>`; }
+  box.innerHTML=h; box.classList.toggle("hidden",!h);
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-resume]"); if(!b) return;
+  if(b.dataset.resume==="game") resumeGame(); else resumeQuiz();
+});
+// On enregistre aussi au moment où l'on quitte l'appli (passage sur YouTube…)
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") saveNow(); });
+window.addEventListener("pagehide",saveNow);
+function restoreAtLaunch(){
+  const s=store.get(SAVE_KEY,{})||{};
+  RESTORING=true;
+  let ok=false;
+  try{
+    if(s.screen==="game") ok=resumeGame();
+    else if(s.screen==="quiz") ok=resumeQuiz();
+    if(ok && s.sheet){ if(s.sheet.k==="card") showInfo(s.sheet.id); else openComp(s.sheet.id); }
+  }catch(err){ ok=false; }
+  RESTORING=false;
+  if(!ok){ show("setup"); renderResume(); }
+  else saveNow();
+}
+
 renderSetup();
+restoreAtLaunch();
 }
 </script>
 </body>
